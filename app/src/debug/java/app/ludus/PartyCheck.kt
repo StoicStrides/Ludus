@@ -1,0 +1,83 @@
+package app.ludus
+
+import android.app.Activity
+import android.net.LocalServerSocket
+import android.net.LocalSocket
+import android.net.LocalSocketAddress
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import app.ludus.core.Game
+import app.ludus.core.Streams
+
+/** Three copies of Ludus's model in one app: a host and two guests. The encryption is real, and only the radio is pretend. */
+class PartyCheck : Activity() {
+    private val main = Handler(Looper.getMainLooper())
+    private var open: Pair<Found, (Streams) -> Unit>? = null
+    private val links = ArrayList<LocalSocket>()
+    private var broken = false
+    private val phones = ArrayList<Phone>()
+
+    private inner class Phone : Radio {
+        var looking: ((List<Found>) -> Unit)? = null
+        init { phones += this }
+        override fun host(number: Int, onGuest: (Streams) -> Unit) { open = Found("t$number", number) to onGuest; hear() }
+        override fun look(onGames: (List<Found>) -> Unit) { looking = onGames; hear() }
+        fun hear() { main.post { for (p in phones) if (!broken) p.looking?.invoke(listOfNotNull(open?.first)) } }
+        override fun join(game: Found, onDone: (Streams?) -> Unit) {
+            looking = null
+            val there = open?.takeIf { !broken } ?: return onDone(null)
+            val name = "ludus-check-${links.size}"
+            val door = LocalServerSocket(name)
+            val near = LocalSocket().apply { connect(LocalSocketAddress(name)) }
+            val far = door.accept()
+            door.close()
+            links += far
+            there.second(far.streams())
+            onDone(near.streams())
+        }
+        override fun rest() { looking = null }
+    }
+
+    private fun LocalSocket.streams() = Streams(inputStream, outputStream) { runCatching { shutdownInput() }; runCatching { shutdownOutput() }; close() }
+
+    private fun wait(what: String, seconds: Int, then: () -> Unit, until: () -> Boolean) {
+        val end = System.currentTimeMillis() + seconds * 1000L
+        fun look() {
+            if (until()) { Log.i("Party", "ok: $what"); then() } else if (System.currentTimeMillis() > end) Log.e("Party", "FAILED: $what") else main.postDelayed(::look, 100)
+        }
+        look()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        android.os.StrictMode.setThreadPolicy(android.os.StrictMode.ThreadPolicy.LAX) // Only the pretend radio connects on this thread.
+        val host = LudusModel(application) { Phone() }
+        val a = LudusModel(application) { Phone() }
+        val b = LudusModel(application) { Phone() }
+        fun view() = host.view!!
+        host.set(Game.RIOT)
+        view().seats.filter { it.bot }.forEach { host.remove(it.key) }
+        host.open(true)
+        a.rename("Ann"); a.look()
+        b.rename("Bob"); b.look()
+        wait("both can see the table", 20, {
+            a.join(a.games[0]); b.join(b.games[0])
+            wait("both have sat down", 60, {
+                check(host.start())
+                wait("everyone has cards", 30, {
+                    links.last().let { runCatching { it.shutdownInput() }; runCatching { it.shutdownOutput() }; it.close() }
+                    broken = true
+                    wait("one is missed, and knows it", 60, {
+                        broken = false; phones.forEach { it.hear() }
+                        wait("they get back to their own cards", 90, {
+                            host.leave()
+                            wait("closing the table tells everyone", 30, { Log.i("Party", "done") }) { a.step == Step.ENDED && b.step == Step.ENDED }
+                        }) { view().seats.all { it.here } && a.step == Step.IN && b.step == Step.IN && b.view!!.show!!.mine!!.hand.isNotEmpty() }
+                    }) { view().seats.any { !it.here } && (a.step == Step.LOST || b.step == Step.LOST) }
+                }) { a.view?.show?.mine?.hand?.size == 7 && b.view?.show?.mine?.hand?.size == 7 }
+            }) { view().seats.map { it.name }.containsAll(listOf("Ann", "Bob")) && a.step == Step.IN && b.step == Step.IN }
+        }) { a.games.isNotEmpty() && b.games.isNotEmpty() }
+    }
+}

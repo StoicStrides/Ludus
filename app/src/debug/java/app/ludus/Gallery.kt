@@ -1,0 +1,161 @@
+package app.ludus
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import app.ludus.core.Beat
+import app.ludus.core.Decks
+import app.ludus.core.Do
+import app.ludus.core.Face
+import app.ludus.core.Fx
+import app.ludus.core.Game
+import app.ludus.core.House
+import app.ludus.core.Rules
+import app.ludus.core.Seat
+import app.ludus.core.Suit
+import app.ludus.core.Trick
+import app.ludus.core.View
+import app.ludus.core.Words
+import java.io.File
+import kotlin.random.Random
+
+/** Plays whole games against the clock, as fast as they'll go, and saves pictures of the moments worth checking. */
+class Gallery(private val shelf: Shelf, private val out: File, private val words: () -> Words, private val say: (String) -> Unit, private val picture: (Int, Int, (Canvas) -> Unit) -> Bitmap) {
+
+    fun run(want: String) { Feel.sounds = false; Feel.vibration = 0; out.mkdirs(); when (want) { "cards" -> sheets(); "sounds" -> sounds(); "touch" -> touch(); else -> games(want) } }
+
+    private fun save(name: String, b: Bitmap) = File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+    private fun sheets() {
+        val some = listOf(2 to Suit.HEARTS, 7 to Suit.SPADES, 8 to Suit.CLUBS, 10 to Suit.DIAMONDS, 11 to Suit.CLUBS, 12 to Suit.HEARTS, 13 to Suit.SPADES, 14 to Suit.SPADES).map { (r, s) -> Face.plain(r, s) }
+        val riot = listOf(Face.riot(0, 7), Face.riot(1, 0), Face.riot(2, 10), Face.riot(3, 11), Face.riot(0, 12), Face.riot(4, 13), Face.riot(4, 14), Face.riot(1, 9))
+        val fuse = Trick.entries.filter { it != Trick.BURN2 && it != Trick.BURN4 }.map { Face.of(it) }
+        for (look in Look.entries) {
+            val w = 150; val h = 213
+            val style = Style.of(look, shelf)
+            val art = CardArt(shelf, style, w)
+            val all = (Decks.plain + Decks.riot.distinct() + Decks.fuse.distinct()).map { f -> art.front(f, null).let { b -> IntArray(b.width * b.height).also { px -> b.getPixels(px, 0, b.width, 0, 0, b.width, b.height) }.contentHashCode() } }
+            say("$look: ${all.size} cards, ${all.size - all.toSet().size} look the same as another")
+            val b = Bitmap.createBitmap(10 * (w + 8), 4 * (h + 8), Bitmap.Config.ARGB_8888)
+            val c = Canvas(b); c.drawColor(style.table)
+            fun put(i: Int, j: Int, m: Bitmap) = c.drawBitmap(Bitmap.createScaledBitmap(m, w, h, true), 4f + i * (w + 8), 4f + j * (h + 8), null)
+            some.forEachIndexed { i, f -> put(i, 0, art.front(f, null)) }; put(8, 0, art.back)
+            riot.forEachIndexed { i, f -> put(i, 1, art.front(f, null)) }
+            fuse.forEachIndexed { i, f -> put(i, 2, art.front(f, null)) }
+            put(0, 3, art.front(Face.Prompt, "Grandad’s last words were “_.”")); put(1, 3, art.front(Face.Text, "One very angry goose"))
+            put(2, 3, art.front(Face.Text, "Shagging in a tent with the lantern on")); put(3, 3, art.front(Face.Prompt, "Dear Sir, I am writing to complain about the _ I found in my hotel bed."))
+            save("cards-$look", b)
+        }
+    }
+
+    /** Raw sound, to be measured and listened to on a computer. */
+    private fun sounds() {
+        for (look in Look.entries) for (n in Feel.Noise.entries) {
+            val wave = Feel.make(n, look)
+            File(out, "$look-$n.pcm").outputStream().buffered().use { o -> for (x in wave) { val v = (x.coerceIn(-2f, 2f) * 16_000).toInt(); o.write(v and 255); o.write((v shr 8) and 255) } }
+        }
+    }
+
+    /** Plays every game with a clumsy finger on the real table, and counts what the rules made of it. */
+    private fun touch() {
+        for (game in Game.entries) for (seed in 1..6) {
+            val random = Random(seed)
+            val n = if (seed == 1) game.least else random.nextInt(game.least, game.most + 1)
+            val house = if (seed == 2) game.house.toSet() else game.house.filter { it.usual }.toSet()
+            val names = List(n) { "P$it" }
+            val rules = Rules.of(game, names, house, random, words())
+            val seats = names.mapIndexed { i, s -> Seat("$i", s, bot = i > 0, place = i) }
+            val stage = Stage(shelf, 1.75f)
+            stage.dress(Style.of(Look.entries[seed % 4], shelf)); stage.size(720f, if (seed % 2 == 0) 1600f else 1280f, 42f, 42f)
+            var now = 0L; var yes = 0; var no = 0; var asked: Pair<List<Int>, app.ludus.core.Ask>? = null
+            fun tell() { stage.show(View(12, "0", if (seed == 3) "1" else "0", seats, game, house, rules.show(0), rules.beats.toList())); rules.beats.clear() }
+            stage.onAct = { act -> if (rules.act(0, act, now)) { yes++; tell() } else { no++; if (no < 3) say("  refused $act in ${rules.show(0).line}") } }
+            stage.onAsk = { cards, ask -> asked = cards to ask }
+            rules.begin(now); tell()
+            val plans = HashMap<Int, Pair<Long, app.ludus.core.Act>>()
+            var thought = -1; var finger = 0L; var drags = 0; var misses = 0
+            while (!rules.over && now < 7_200_000) {
+                now += 20
+                var changed = rules.tick(now)
+                if (thought != rules.version) { thought = rules.version; plans.clear(); for (p in 1 until n) rules.plan(p)?.let { plans[p] = now + it.delay to it.act } }
+                for ((p, plan) in plans.entries.toList()) if (now >= plan.first) { plans.remove(p); if (rules.act(p, plan.second, now)) { changed = true; break } }
+                if (changed) tell()
+                stage.step(0.02f)
+                if (now < finger) continue
+                finger = now + 500 + random.nextInt(900)
+                val s = rules.show(0)
+                val waiting = asked
+                if (waiting != null) {
+                    asked = null
+                    stage.send(app.ludus.core.Act(s.play, waiting.first, when (waiting.second) { app.ludus.core.Ask.COLOUR -> random.nextInt(4); app.ludus.core.Ask.PLAYER -> (1 until n).filter { s.places[it].mark != app.ludus.core.Mark.OUT }.random(random); app.ludus.core.Ask.RANK -> s.claims.random(random) }))
+                    continue
+                }
+                val can = stage.spots.filter { it.playable }
+                // The part of a card that isn't covered by the next one.
+                val card = can.randomOrNull(random)
+                if (card == null || random.nextInt(9) == 0) {
+                    s.buttons.randomOrNull(random)?.let { b -> stage.onAct(app.ludus.core.Act(b.act, if (b.act == Do.SNAP) s.pile.takeLast(1).map { it.id } else emptyList(), 500)) }
+                    // A finger that wanders about without doing anything.
+                    if (stage.down(random.nextInt(720).toFloat(), 1300f)) { stage.move(random.nextInt(720).toFloat(), 1305f); stage.cancel() }
+                    continue
+                }
+                val x = card.box.left + 12; val y = card.box.top + if (card.id < 0) 60 else 40
+                if (card.id < 0) { stage.poke(x + 30, y); continue }
+                if (!stage.down(x, y)) { misses++; continue }
+                drags++
+                if (s.together == app.ludus.core.Together.SWAP) { stage.up(x, y); if (random.nextInt(4) == 0) stage.onAct(app.ludus.core.Act(Do.READY)) }
+                else if (random.nextBoolean()) { for (k in 1..12) { stage.move(x + k, y - k * 25f); stage.step(0.016f) }; stage.up(x + 12, y - 300) }
+                else { stage.up(x, y); if (stage.ready) stage.play() }
+            }
+            say("${if (rules.over) "ok  " else "STUCK"} $game, $n players, seed $seed: $drags touches, $yes accepted, $no refused, $misses missed, ${now / 60_000} min")
+        }
+    }
+
+    /** "SHITHEAD NEON 4 7 BURN,OVER" is that game in that theme, with four players and seed 7, stopping at those moments. */
+    private fun games(want: String) {
+        for (one in want.split(";")) {
+            val (g, l, n, seed, moments) = one.trim().split(" ")
+            game(Game.valueOf(g), Look.valueOf(l), n.toInt(), seed.toInt(), moments.split(",").toMutableList())
+        }
+    }
+
+    private fun game(game: Game, look: Look, players: Int, seed: Int, moments: MutableList<String>) {
+        val w = 720; val h = 1600
+        val names = listOf("Alex", "Biscuit", "Mabel", "Gravy", "Dodger", "Nettle", "Otis", "Pickle").take(players)
+        val words = if (game == Game.TASTE) words() else Words()
+        val rules = Rules.of(game, names, game.house.filter { it.usual }.toSet(), Random(seed), words)
+        val seats = names.mapIndexed { i, s -> Seat("$i", s, bot = i % 3 != 0, place = i) }
+        val stage = Stage(shelf, 1.75f)
+        stage.dress(Style.of(look, shelf))
+        stage.size(w.toFloat(), h.toFloat(), 42f, 42f)
+        var now = 0L
+        fun tell() {
+            stage.show(View(12, "0", "0", seats, game, game.house.filter { it.usual }.toSet(), rules.show(0), rules.beats.toList()))
+            rules.beats.clear()
+        }
+        rules.begin(now); tell()
+        val plans = HashMap<Int, Pair<Long, app.ludus.core.Act>>()
+        var thought = -1
+        var wait = -1f
+        var name = ""
+        var shot = 0
+        while (now < 3_600_000) {
+            now += 20
+            var changed = rules.tick(now)
+            if (thought != rules.version) { thought = rules.version; plans.clear(); for (p in names.indices) rules.plan(p)?.let { plans[p] = now + it.delay to it.act } }
+            for ((p, plan) in plans.entries.toList()) if (now >= plan.first) { plans.remove(p); if (rules.act(p, plan.second, now)) { changed = true; break } }
+            if (changed) {
+                val seen = rules.beats.map { it.fx.name }
+                val show = rules.show(0)
+                val state = buildList { if (show.turn == 0 && !show.over) add("MINE"); if (show.over) add("OVER"); if (show.answers.any { it.cards.any { c -> c.face != Face.Back } } && show.answers.none { it.won }) add("ANSWERS"); if (show.places[0].hand.size > 13) add("BIG"); if (show.places[0].hand.isEmpty() && show.places[0].up.isNotEmpty()) add("FRONT") }
+                tell()
+                if (wait < 0) (seen + state).firstOrNull { it in moments }?.let { name = it; moments.remove(it); wait = when (it) { "BURN" -> 0.42f; "BOOM" -> 0.22f; "OVER" -> 2.2f; "DEAL" -> 0.35f; "PLAY" -> 0.1f; "MINE", "BIG", "FRONT" -> 0.9f; "ANSWERS" -> 7f; "LIAR", "HONEST", "SNAP", "CHAOS", "REVOLT", "PICKED" -> 0.5f; else -> 0.4f } }
+            }
+            stage.step(0.02f)
+            if (wait >= 0) {
+                wait -= 0.02f
+                if (wait < 0) { save("$game-$look-$name", picture(w, h) { stage.draw(it) }); say("$game $look $name line='${rules.show(0).line}'"); if (++shot > 0 && moments.isEmpty()) return }
+            }
+            if (rules.over && wait < 0) { say("$game $look never saw $moments"); return }
+        }
+    }
+}

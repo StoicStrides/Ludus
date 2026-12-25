@@ -1,0 +1,501 @@
+# The cards in Poor Taste, one on each line. Written for Ludus.
+# A line with a gap (____) is a prompt. Anything else is an answer. A ! at the start marks a rude one,
+# and the "Rude cards" switch chooses between those and the rest.
+
+# --- Prompts, clean enough for Gran ---
+Nothing ruins Christmas dinner quite like ____.
+Breaking news: the nation is gripped by ____.
+I’m not saying I’m old, but I now get excited about ____.
+The secret ingredient in Nan’s gravy is ____.
+Scientists have finally discovered the cause of Mondays: ____.
+My therapist says I need to let go of ____.
+We regret to inform passengers that this train is delayed by ____.
+This year the school play was about ____.
+The council has spent four million pounds on ____.
+What’s that noise coming from the loft? ____.
+The only thing in Dad’s shed is ____.
+On my first day at work, I was told never to mention ____.
+New from the middle aisle this week: ____.
+The estate agent called it “cosy”. What they meant was ____.
+My last meal would be ____.
+I’ve just been banned from the village fete for ____.
+In the event of an emergency, please locate ____.
+My superpower is ____. My weakness is ____.
+First came ____. Then came ____. Now nobody speaks to us.
+The will was simple. My sister got the house, and I got ____.
+What keeps me going on a wet Tuesday in February? ____.
+Tonight on Channel 4: “My Life With ____.”
+There’s no “I” in team, but there is ____.
+Historians agree that the empire fell because of ____.
+The new driving test includes a section on ____.
+Auntie Jean’s holiday photos were ruined by ____.
+What did I find down the back of the sofa? ____.
+The neighbours have complained again about ____.
+Due to budget cuts, the fire brigade has been replaced by ____.
+Roses are red, violets are blue, I’ve got ____ and it’s all thanks to you.
+
+# --- Prompts, rude ---
+!Grandad’s last words were “____.”
+!The post-mortem was inconclusive, but they did find ____.
+!My sex life can best be described as ____.
+!I knew the marriage was over when I came home to ____.
+!The vicar has asked us all to stop ____.
+!Nothing gets me going like ____.
+!The stag do was going well until ____.
+!I’d do anything for love, but I won’t do ____.
+!A&E have asked me to stop coming in with ____.
+!What’s the worst thing to shout during sex? “____!”
+!My dating profile says “fun-loving”. It should say ____.
+!We found Uncle Keith dead, surrounded by ____.
+!The hen party was asked to leave Blackpool because of ____.
+!Doctor, it hurts when I think about ____.
+!My browsing history is mostly ____.
+!The funeral was lovely, apart from ____.
+!What finally killed the mood? ____.
+!I’m not proud of what I did for ____.
+!Mum’s book club has descended into ____.
+!New Year’s resolution: less ____, more ____.
+!I’ll never forget my first time with ____.
+!Every family has a secret. Ours is ____.
+!The safe word is “____”.
+!I woke up in a skip with no trousers and ____.
+!Sorry I’m late. I was busy with ____.
+!The massage was very relaxing until ____.
+!Why am I sticky? ____.
+!The crematorium has a strict new policy on ____.
+!My ex is in prison now. Something about ____.
+!Dear Sir, I am writing to complain about the ____ I found in my hotel bed.
+!Step one: ____. Step two: ____. Step three: deny everything.
+!In my will, I leave my collection of ____ to my least favourite cousin.
+!The swingers’ night was cancelled due to ____.
+!What’s hidden in Nan’s bedside drawer? ____.
+!You haven’t lived until you’ve tried ____ on a trampoline.
+!Our wedding night was ruined by ____.
+!The best thing about divorce is ____.
+!That’s not a birthmark. That’s ____.
+!I’ve got two weeks to live, so I’m spending them on ____.
+!The office Christmas party ended with ____ and an HR investigation.
+!Three things are certain in life: death, taxes and ____.
+!The nudist beach has banned ____.
+!I thought it was a sausage roll. It was ____.
+!Tonight’s special is pan-fried ____ on a bed of ____.
+!The prison chaplain says I’m the first to confess to ____.
+!My colonoscopy was interrupted by ____.
+!The urologist held it up to the light and whispered “____.”
+!This one time, at the garden centre, I got caught ____.
+!Why was the séance cancelled? Grandma came back and talked about ____.
+!I can forgive the affair. I can’t forgive ____.
+!Scratch and sniff! This week’s smell: ____.
+!The coroner recorded a verdict of death by ____.
+!What do I think about to stop myself finishing too soon? ____.
+!What did the dog bring home from the woods? ____.
+!For sale: ____. Used once. Slightly damp.
+
+# --- Answers, clean enough for Gran ---
+A strongly worded letter
+An unattended buffet
+Forty-seven cats
+Passive-aggressive washing up
+The last Yorkshire pudding
+A damp caravan in Rhyl
+Dad’s impression of a dolphin
+Crying in a supermarket car park
+One very angry goose
+A lukewarm vol-au-vent
+Falling down the stairs with a tray of drinks
+A haunted slow cooker
+Pretending to understand the offside rule
+Three hours of holiday photos
+A man called Trevor
+An emergency trifle
+Aggressive morris dancing
+The wrong end of a hedgehog
+A slightly threatening scarecrow
+Reversing a caravan in front of an audience
+Losing a fight with a deckchair
+A bouncy castle in a thunderstorm
+The big light
+A recorder solo that never ends
+Grandma on a mobility scooter doing forty
+Bringing your own gravy
+A signed photo of a weatherman
+The cold side of the pillow
+Someone else’s wet sock
+Arguing with the self-checkout
+A surprise badger
+Putting the bins out in a dressing gown
+An owl with a grudge
+Screaming into a tea towel
+A cardigan full of bees
+Loud chewing
+The smell of an old car
+A suspiciously heavy suitcase
+Three pints and a big idea
+Clapping when the plane lands
+A pigeon that knows what you did
+A motivational speech from a traffic warden
+Ham
+Uninvited jazz
+The good scissors
+A ventriloquist with no friends
+Telling everyone you’ve gone vegan
+A single, perfect chip
+Licking a battery
+A wedding speech with slides
+Mum finding out
+Doing the conga alone
+A very small horse
+Hiding in the toilet until they’ve gone
+Being chased by a swan
+A cheese that has its own weather
+Somebody’s aunt from Doncaster
+A spreadsheet about it
+Faking a phone call
+A ghost that only tuts
+Not getting your deposit back
+Seventeen scatter cushions
+Beige food
+Singing the wrong words with total confidence
+A cruise with your in-laws
+A clown at the window
+Waving back at someone who wasn’t waving at you
+Falling asleep in the soup
+Unlicensed fireworks
+A tribute act to a tribute act
+One leg shorter than the other
+A dog in a waistcoat
+Sitting on a cactus
+The entire cast of a provincial panto
+A mysterious lump of cheese
+Karate in a conservatory
+Getting your head stuck in some railings
+A flat-pack wardrobe with no instructions
+Your old geography teacher in Lycra
+Saying “you too” to the waiter
+Moving to France to make candles
+Glitter, everywhere, for ever
+A llama on the motorway
+Wearing a cape to the job interview
+A bath full of beans
+Slowly backing out of the room
+Tuna
+A heated debate about scones
+An owl, but it’s your landlord
+Four wasps and a dream
+Setting off the smoke alarm with toast, again
+Being the oldest person at the foam party
+A hat made of ham
+An intervention
+Sweating through a cagoule
+Dramatic fainting
+A crab in the bed
+Tactical napping
+Joining a cult for the snacks
+A stolen traffic cone
+The world’s least convincing wig
+A sword, for some reason
+Doing your own dentistry
+A lifetime ban from Wales
+Six identical men called Gary
+Nan’s false teeth in a pint glass
+Pretending to be a statue until the police leave
+Regret, served cold with chutney
+Your brother’s mixtape
+A kettle that screams your name
+Trying to pay with buttons
+A dead fern and a broken promise
+Interpretive dance about VAT
+Marrying the first person who’s nice to you
+A raffle ticket from 1987
+Losing Grandad at the services
+A cow on the roof
+Shouting “that’s what I said” when nobody said it
+Eating a candle by mistake
+The bit of the garden we don’t talk about
+Leaving the wedding on a stolen pedalo
+Extremely tight cycling shorts
+Accidentally buying a donkey
+A man who says he’s from the gas board
+
+# --- Answers, rude ---
+!A wank in a lay-by
+!Explosive diarrhoea in a hot air balloon
+!Nan’s vibrator going off during grace
+!A dry hump with a tumble dryer
+!Fisting a turkey while making eye contact
+!Shitting yourself with dignity
+!Two pensioners going at it in a Vauxhall
+!My mother-in-law’s OnlyFans
+!Cocaine off a mince pie
+!A bollock caught in a deckchair
+!Chlamydia, but festive
+!Premature ejaculation and a round of applause
+!A coffin with a suspicious bounce to it
+!Farting on the first date and blaming the waiter
+!An orgy with a sign-up sheet
+!Grandad’s morning glory
+!Fingering a yoghurt pot for the last bit
+!The clap, as in applause, and also the clap
+!Doing it doggy style in front of the actual dog
+!A threesome where everyone’s disappointed
+!Getting your knob stuck in a Henry hoover
+!Tits like two spaniels’ ears
+!A shit so big it needs a name
+!Crying after sex, before sex and instead of sex
+!Scattering the ashes into the wind, and into Karen
+!An arsehole like a clown’s pocket
+!A wet fart in a crowded lift
+!Pissing in the font
+!Ketamine at the garden centre
+!A sex tape narrated by a cricket commentator
+!Your dad’s lovely thick length of rope
+!An open casket and a closed bar
+!Shagging the organist
+!Itchy balls and a firm handshake
+!The world’s saddest hand job
+!Wanking into a sock that’s already been worn
+!Queefing the national anthem
+!Discovering your parents’ sex swing
+!Skidmarks on a wedding dress
+!A vasectomy with a live audience
+!Being buried alive with your ex
+!Vigorous anal bleaching
+!Fucking it all off and living in a bin
+!A blow job with a mouthful of Rice Krispies
+!Pubic hair in the trifle
+!Grandma’s crabs
+!Finding a condom in the communion wine
+!Shaving your bits with a potato peeler
+!A dildo shaped like a disappointed dad
+!Going down on someone during the shipping forecast
+!A corpse with better social skills than you
+!Vomiting into a tuba
+!Ten inches, but only on a map
+!A nudist with a clipboard
+!A pint of someone else’s piss
+!Haemorrhoids like a bunch of grapes
+!Digging up Grandad for his watch
+!Sexting the family group chat
+!Dogging in the drizzle
+!An erection at a funeral
+!Wiping back to front
+!A pissed-up Santa with his cock out
+!Two strangers, one bicycle, no saddle
+!Bumming a fag off the undertaker
+!A prostate exam from a man with enormous hands
+!Shoving it up your arse and calling it self-care
+!Low-hanging bollocks in a high wind
+!A strap-on in the lost property box
+!Mushrooms you found in a field
+!Murder, but classy
+!Cannibalism, but only a nibble
+!Cumming in under four minutes, a personal best
+!An accidental reply-all nude
+!Having it off behind the crematorium
+!The brown note
+!A lap dance from a man called Nigel
+!Edible knickers, slightly out of date
+!Shitting in the sink because someone’s in the bath
+!A suspicious stain in the shape of Portugal
+!Erotic fan fiction about the bin men
+!Lubricant that turned out to be wallpaper paste
+!Selling a kidney to pay for the buffet
+!The neighbours’ sex noises, reviewed out of ten
+!A gimp mask with reading glasses over the top
+!One sad wank before bed
+!A sneaky line off the church organ
+!Nipple clamps from the pound shop
+!A flaccid salute
+!Twerking at the wake
+!An enema with fizzy water
+!Sucking off the snowman’s nose
+!Being so drunk you propose to the kebab man
+!A hand job on a ghost train
+!A turd in the hot tub
+!Sniffing the bike seat
+!Your nan’s nudes, framed
+!Shagging in a tent with the lantern on
+!A tattoo of the wrong man’s name on the right man’s arse
+!Weapons-grade flatulence
+!Bleeding out in the reduced section
+!Balls-deep in a bag for life
+!A happy ending from a very unhappy man
+!Drinking the water from the hot dog tin, sexually
+!Roadkill, medium rare
+!Losing the butt plug
+!Making love like you’re trying to park a van
+!Foreplay with oven gloves on
+!Being murdered by someone more attractive than you
+!A bastard of a hangover and a stranger’s shoes
+!Doing poppers in the vestry
+!Faking your own death to get out of brunch
+!A fanny fart in yoga
+!Spaffing the inheritance on scratch cards
+!The gravy wank
+!A minge like a badly packed kebab
+!Putting the “anal” in “analyst”
+!Pegging, and not the washing
+!A mouthful of coach-driver
+!Dying on the toilet, like a king
+!A bush you could lose a badger in
+!Tossing off a stranger to keep warm
+!Teabagging the best man
+!Fifty quid and a promise not to tell anyone
+!A bucket of warm sick
+!The sound of your parents finishing
+!Bollock-naked trampolining
+!Calling your boss “Daddy” in front of a client
+!A bit of rough from the tip
+!Cock-shaped pasta served with a straight face
+!Being tied up by someone who’s then gone to work
+!A crafty fag in the iron lung
+!Bin juice
+!Sharting in white linen
+!Your own arse on the photocopier, laminated
+!Snogging someone’s dad at a christening
+!Sex so quiet you can hear the fridge
+!An embalmer with a sense of humour
+!A nosebleed on the wrong end
+!The family curse, which is thrush
+!A big sloppy one from the lollipop lady
+!A hearse with a novelty horn
+!Shagging for England and coming fourth
+
+# --- More rude prompts ---
+!Why did the pub close early? ____.
+!My OnlyFans is just me and ____.
+!Nobody warned me that childbirth involves ____.
+!The autopsy found traces of ____.
+!If you can hear this, you’re standing too close to ____.
+!Tinder bio: six foot two, own teeth, into ____.
+!Grandma’s will leaves everything to ____.
+!The police want to speak to me about ____.
+!Never have I ever finished to the sound of ____.
+!I’d let you meet my parents, but there’s ____.
+!On the first night in prison, they make you choose between ____ and ____.
+!The priest leaned in and whispered, “I too have known ____.”
+!My kink is ____. My therapist’s kink is hearing about it.
+!Nothing says “I love you” like ____ at six in the morning.
+!Thanks to ____, I can never go back to that swimming pool.
+!What’s the last thing you want to find in a pie? ____.
+!The best man’s speech covered the bride, the groom and ____.
+!Welcome to the family. Please ignore ____.
+!I tried to spice things up in the bedroom with ____. The fire brigade were very kind.
+!The good news is it’s not fatal. The bad news is it’s ____.
+!Granny’s new boyfriend smells of ____.
+!I lost my job at the crematorium because of ____.
+!The secret to a long marriage is ____.
+!Alexa, play ____.
+!Sexy fancy dress idea: slutty ____.
+!Heaven is overrated. It’s all harps and ____.
+!Hell is just an eternity of ____.
+!The ghost in our house keeps leaving ____ on the pillow.
+!Mum, Dad, I’ve got something to tell you. It’s about ____.
+!What gave me the ick? ____.
+!If I die, delete my browser history and burn ____.
+!What’s the wettest thing about Wales? ____.
+!The nurse took one look and shouted, “____!”
+
+# --- More rude answers ---
+!An aggressive amount of lube
+!Shitting on the neighbour’s lawn to make a point
+!The devil’s threesome with two men called Clive
+!A cock like a draught excluder
+!Rimming, but make it Christmas
+!Coming out of a coma with an erection
+!A butt plug with sentimental value
+!The undertaker’s cold, cold hands
+!Smuggling a kebab in a place that kebabs shouldn’t go
+!Getting your nipples stuck in a trouser press
+!Farting so hard you see God
+!Licking the lid of someone else’s urn
+!Your own balls, seen from an unfamiliar angle
+!A stripper with a bad back
+!Pissing yourself on a bouncy castle
+!Fucking about and finding out
+!A one-night stand who stayed for eleven years
+!A wank so good you cancel your plans
+!Being wanked off by a robot with a loose wrist
+!Two in the pink and one in the custard
+!The smell of a shagged-out sofa bed
+!Selling your nudes to pay the council tax
+!Getting gout from oral sex
+!Fanny batter
+!Knob cheese on toast
+!A grandad in a mankini
+!Dropping your guts in a two-man tent
+!Digging a shallow grave with a dessert spoon
+!A knee-trembler behind the bingo hall
+!Snorting Dad’s ashes by mistake
+!Snorting Dad’s ashes on purpose
+!Shagging the ex at the ex’s wedding
+!A priapism and a long bus journey
+!Your stepdad’s “private drawer”
+!Accidentally sexting the plumber
+!Deliberately sexting the plumber
+!Sitting on it and spinning
+!Sweaty bollocks on a leather sofa
+!Using the good towels as a cum rag
+!Crying in the shower with a pasty
+!Eating arse on an empty stomach
+!A turtle’s head in white trousers
+!Finding out which of your uncles is your dad
+!A sex doll with its own parking space
+!The jizz-stained memoirs of a lighthouse keeper
+!Doing a poo in front of someone you respect
+!Nuns with guns and very little underneath
+!Blood, spunk and tears
+!A slow puncture in the blow-up boyfriend
+!A dick pic with poor lighting and a radiator in it
+!Dry-humping the headstone
+!A ball gag with crumbs on it
+!Fucking off to Benidorm with the funeral money
+!A tactical vom in the font
+!Getting bummed by the Grim Reaper
+!Shaving a rude word into Grandad while he’s asleep
+!Being so constipated that you give it a name
+!Thrusting, but in a legal way
+!Mouth-to-mouth that goes on slightly too long
+!The bodily fluid nobody could identify
+!Getting a hard-on during the minute’s silence
+!A dead body in the chest freezer, under the peas
+!Sex on a washing machine during the spin cycle
+!A paper cut on the bell-end
+!Whoever keeps shitting in the pool
+!The wrong hole
+!The right hole, wrong person
+!Chafing
+!A backdoor delivery with no signature
+!Scissoring with actual scissors nearby
+!Slapping it on the table to settle an argument
+!Your browser history, read aloud by your mother
+!A guinea pig that’s seen everything
+!An orgasm that sounds like a walrus falling downstairs
+!Dying doing what you loved: ketamine
+!A pube in the wedding cake
+!Pulling out, but of the driveway
+!Six Viagra and a stepladder
+!Vaseline and poor decisions
+!A sausage-based misunderstanding
+!Letting one slip during the massage
+!Meat sweats of the soul
+!Grandma’s surprisingly graphic anecdote about the war
+!Doing lines off the baby grand
+!The accidental thumb
+!The deliberate thumb
+!A nipple in the gravy
+!A urinal with no privacy and a lot of eye contact
+!Whispering “good boy” to the bailiff
+!Naked Twister with the in-laws
+!Being tasered in the knackers
+!A flasher with low self-esteem
+!Making a bong out of the urn
+!A widow with suspiciously good timing
+!The clammy hand of the hospital chaplain
+!Setting fire to your farts and then the curtains
+!A complete lack of gag reflex
+!Whatever’s living in the hot tub
+!Cheating on your wife with your other wife
+!Edging, on a cliff
+!A shit tattoo of a shit
+!Spit-roasting, with or without the pig
