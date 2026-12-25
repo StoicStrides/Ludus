@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -166,10 +168,10 @@ fun HomeScreen(model: LudusModel, onSettings: () -> Unit, onRules: (Game) -> Uni
             ) { val on = pager.currentPage == g.ordinal; Box(Modifier.size(if (on) 11.dp else 7.dp).background(s.chalk.c().copy(alpha = if (on) 1f else 0.45f), CircleShape)) }
         }
         Column(Modifier.widthIn(max = 460.dp).fillMaxWidth().padding(horizontal = 22.dp), Arrangement.spacedBy(10.dp)) {
-            Push("Set up a table", Modifier.fillMaxWidth(), tall = 60.dp, size = 22.sp) { model.set(Game.entries[pager.currentPage]) }
+            Push("Set up a table", Modifier.fillMaxWidth(), tall = 60.dp, size = 22.sp) { model.set(Game.entries[pager.targetPage]) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Push("Join a table", Modifier.weight(1f), Kind.QUIET) { if (model.choices.name.isBlank()) model.choose(model.choices.copy(name = "")); onJoin() }
-                Push("How to play", Modifier.weight(1f), Kind.QUIET) { onRules(Game.entries[pager.currentPage]) }
+                Push("How to play", Modifier.weight(1f), Kind.QUIET) { onRules(Game.entries[pager.targetPage]) }
             }
         }
         Gap(14.dp)
@@ -249,7 +251,10 @@ fun LobbyScreen(model: LudusModel, onRules: (Game) -> Unit, onOpen: (Boolean) ->
         } else Say("Waiting for ${view.seats.firstOrNull { it.key == view.host }?.name ?: "the host"} to deal", Modifier.fillMaxWidth().padding(vertical = 16.dp), 19.sp, align = TextAlign.Center)
     }) {
         if (host) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-            for (g in Game.entries) if (g == game) Push(g.title, size = 16.sp, tall = 44.dp) {} else Push(g.title, kind = Kind.QUIET, size = 16.sp, tall = 44.dp) { model.change(g, model.choices.house.filter { it in g.house }.toSet()) }
+            // The chosen one is never left out of sight at the far end.
+            val chosen = remember { BringIntoViewRequester() }
+            LaunchedEffect(game) { chosen.bringIntoView() }
+            for (g in Game.entries) if (g == game) Push(g.title, Modifier.bringIntoViewRequester(chosen), size = 16.sp, tall = 44.dp) {} else Push(g.title, kind = Kind.QUIET, size = 16.sp, tall = 44.dp) { model.change(g, model.choices.house.filter { it in g.house }.toSet()) }
         }
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Say(game.line, Modifier.weight(1f), 17.sp); Word("How to play") { onRules(game) } }
         Panel {

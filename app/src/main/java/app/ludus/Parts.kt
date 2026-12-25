@@ -164,7 +164,7 @@ fun Panel(modifier: Modifier = Modifier, gap: Dp = 10.dp, content: @Composable C
     Column(
         modifier.drawBehind {
             val r = CornerRadius(when (s.look) { Look.CLASSIC -> 8.dp; Look.LIVELY -> 24.dp; Look.NEON -> 14.dp; Look.PUB -> 4.dp }.toPx())
-            drawRoundRect(s.panel.c().copy(alpha = if (s.look == Look.NEON) 0.9f else 0.95f), cornerRadius = r)
+            drawRoundRect(s.panel.c().copy(alpha = 0.97f), cornerRadius = r)
             when (s.look) {
                 Look.CLASSIC -> drawRoundRect(Color.White.copy(alpha = 0.35f), cornerRadius = r, style = Stroke(1.dp.toPx()))
                 Look.LIVELY -> drawRoundRect(CardArt.INK.c(), cornerRadius = r, style = Stroke(2.5.dp.toPx()))

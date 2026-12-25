@@ -130,7 +130,7 @@ class Fuse(names: List<String>, house: Set<House>, random: Random) : Rules(names
     /** Holding on to it for too long burns it as well. */
     override fun idle(): Boolean {
         if (House.DITHER !in house || now - heldAt < DITHER) return false
-        heldAt = now - DITHER + 4_000
+        heldAt = now - DITHER + 5_000
         fuse--
         knows.clear()
         beat(Fx.SINGE, turn, turn, 1)
@@ -186,6 +186,6 @@ class Fuse(names: List<String>, house: Set<House>, random: Random) : Rules(names
     companion object {
         const val LIVES = 2
         const val HAND = 4
-        private const val DITHER = 10_000L
+        private const val DITHER = 15_000L
     }
 }
