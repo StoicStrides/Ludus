@@ -21,7 +21,7 @@ import kotlin.random.Random
 /** Plays whole games against the clock, as fast as they'll go, and saves pictures of the moments worth checking. */
 class Gallery(private val shelf: Shelf, private val out: File, private val words: () -> Words, private val say: (String) -> Unit, private val picture: (Int, Int, (Canvas) -> Unit) -> Bitmap) {
 
-    fun run(want: String) { Feel.sounds = false; Feel.vibration = 0; out.mkdirs(); when (want) { "cards" -> sheets(); "sounds" -> sounds(); "touch" -> touch(); else -> games(want) } }
+    fun run(want: String) { Feel.sounds = false; Feel.vibration = 0; out.mkdirs(); when (want) { "cards" -> sheets(); "sounds" -> sounds(); "touch" -> touch(); "aim" -> aim(); else -> games(want) } }
 
     private fun save(name: String, b: Bitmap) = File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
@@ -52,6 +52,41 @@ class Gallery(private val shelf: Shelf, private val out: File, private val words
         for (look in Look.entries) for (n in Feel.Noise.entries) {
             val wave = Feel.make(n, look)
             File(out, "$look-$n.pcm").outputStream().buffered().use { o -> for (x in wave) { val v = (x.coerceIn(-2f, 2f) * 16_000).toInt(); o.write(v and 255); o.write((v shr 8) and 255) } }
+        }
+    }
+
+    /** Presses all over hands of every size, with a thumb that wobbles, and checks that it always gets the card that shows there. */
+    private fun aim() {
+        for ((wide, tall, dense) in listOf(Triple(720, 1600, 1.75f), Triple(1080, 2340, 3f), Triple(1440, 3168, 3.5f))) for (n in listOf(3, 7, 9, 13, 14, 18, 24, 33)) {
+            val stage = Stage(shelf, dense)
+            stage.dress(Style.of(Look.CLASSIC, shelf)); stage.size(wide.toFloat(), tall.toFloat(), 40 * dense, 24 * dense)
+            val faces = Decks.plain.shuffled(Random(n)).take(n).sortedBy { it.rank }
+            val hand = faces.mapIndexed { i, f -> app.ludus.core.Card(i + 1, f) }
+            val show = app.ludus.core.Show(Game.CHEAT, 0, listOf(app.ludus.core.Place(hand), app.ludus.core.Place(), app.ludus.core.Place()), turn = 0, playable = hand.map { it.id }.toSet(), together = app.ludus.core.Together.ANY)
+            val view = View(1, "0", "0", List(3) { Seat("$it", "P$it", place = it) }, Game.CHEAT, show = show)
+            stage.show(view)
+            // With two already picked, because that's when the hand is at its least tidy.
+            if (n > 7) { stage.tap(n / 3); stage.tap(n / 2) }
+            repeat(200) { stage.step(0.02f) }
+            val map = Bitmap.createBitmap(wide, tall, Bitmap.Config.ARGB_8888)
+            stage.drawNumbers(Canvas(map))
+            var right = 0; var wrong = 0; var old = 0; val room = HashMap<Int, Int>()
+            val step = (4 * dense).toInt()
+            for (y in tall / 3 until tall step step) for (x in 0 until wide step step) {
+                val there = map.getPixel(x, y) and 0xFFFFFF
+                if (map.getPixel(x, y) ushr 24 == 0) continue
+                room.merge(there, 1, Int::plus)
+                // How version 0.1.4 chose: whichever card's middle was nearest.
+                if (stage.spots.minBy { kotlin.math.abs(it.box.centerX() - x) }.id != there) old++
+                val before = stage.picked.toSet()
+                stage.down(x.toFloat(), y.toFloat())
+                for (k in 1..4) stage.move(x + (if (k % 2 == 0) 3 else -3) * dense, y + 2 * dense)
+                stage.up(x + 2 * dense, y - 2 * dense)
+                val after = stage.picked.toSet()
+                if (there in before && there !in after && after.size == before.size - 1 || there !in before && there in after) right++ else wrong++
+                stage.drop(); for (id in before) stage.tap(id)
+            }
+            say("%dx%d, %2d cards: %d presses, %d on the wrong card (%d%% before). Smallest target %d square dp".format(wide, tall, n, right + wrong, wrong, old * 100 / (right + wrong), room.values.min() * 16))
         }
     }
 

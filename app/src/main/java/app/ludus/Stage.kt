@@ -76,7 +76,8 @@ class Stage(private val shelf: Shelf, val d: Float) {
         var wait = 0f
         var dim = false
         var glow = false
-        var see = 1f
+        /** Where one of your own cards lies when nobody's touching it, which is what a finger is aiming at. */
+        var restX = 0f; var restY = 0f; var restTurn = 0f; var restSize = 1f; var restZ = 0f
         var burning = -1f
         /** Going somewhere to disappear. */
         var leaving = false
@@ -373,8 +374,10 @@ class Stage(private val shelf: Shelf, val d: Float) {
         }
     }
 
-    /** How many rows a hand needs, so that you can still see what everything is. */
-    private fun rows(n: Int) = ceil(n / 13f).toInt().coerceIn(1, 4)
+    /** How many rows a hand needs, so that enough of every card shows for a thumb to land on. */
+    private fun rows(n: Int) = ceil(n / 7f).toInt().coerceIn(1, 4)
+
+    private fun rest(id: Int, x: Float, y: Float, turn: Float, size: Float, z: Float) = sprites[id]?.let { it.restX = x; it.restY = y + if (it.dim) LOW * d else 0f; it.restTurn = turn; it.restSize = size; it.restZ = z }
 
     private fun mine(s: Show, me: app.ludus.core.Place, put: (Card, Zone, Int, Float, Float, Float, Float, Float, String?) -> Unit, list: MutableList<Spot>) {
         val floor = h - bottom - 12 * d
@@ -386,7 +389,6 @@ class Stage(private val shelf: Shelf, val d: Float) {
         val big = if (n in 1..5) 1.12f else 1f
         val rise = ch * 0.4f
         val base = floor - ch * big / 2
-        val fine = s.playable.isNotEmpty()
         me.hand.forEachIndexed { i, c ->
             val row = i / per
             val inRow = min(per, n - row * per)
@@ -397,19 +399,23 @@ class Stage(private val shelf: Shelf, val d: Float) {
             // The ones on either side make room for the one under your finger.
             val hi = me.hand.indexOfFirst { it.id == hover }
             val push = if (hover != 0 && hi / per == row && hi >= 0 && !over) (if (i > hi) 1 else -1) * cw * 0.42f * (1f - gap / cw).coerceIn(0f, 1f) / (1 + abs(i - hi) * 0.55f) else 0f
-            val bend = min(1f, 8f / inRow)
-            val x = w / 2 + k * gap + push
-            val y = base - (rows - 1 - row) * rise + k * k * 0.9f * d * bend * bend - (if (on) 24 * d else 0f) - (if (over) 34 * d else 0f)
-            put(c, Zone.HAND, s.me, x, y, k * 2.1f * bend * if (over) 0.3f else 1f, big * if (over) 1.14f else 1f, 400f + i + if (over) 0.5f else 0f, null)
+            // One row fans out. Several lie flatter, or the corners would hide each other.
+            val bend = min(1f, 8f / inRow) * if (rows > 1) 0.45f else 1f
+            val x = w / 2 + k * gap
+            val y = base - (rows - 1 - row) * rise + k * k * 0.9f * d * bend * bend - if (on) (if (rows > 1) 15 else 24) * d else 0f
+            val turn = k * 2.1f * bend
+            put(c, Zone.HAND, s.me, x + push, y - if (over) 34 * d else 0f, turn * if (over) 0.3f else 1f, big * if (over) 1.14f else 1f, 400f + i + if (over) 100f else 0f, null)
             val can = c.id in s.playable
-            sprites[c.id]?.let { it.dim = !can && (fine || s.turn == s.me) && s.turn == s.me; it.glow = can && s.turn == s.me && !on }
+            sprites[c.id]?.let { it.dim = !can && s.turn == s.me; it.glow = can && s.turn == s.me && !on }
+            rest(c.id, x, y, turn, big, 400f + i)
             list += Spot(c.id, c.face.spoken, RectF(x - cw * big / 2, y - ch * big / 2, x + cw * big / 2, y + ch * big / 2), can, on)
         }
         val high = if (n == 0) 0f else ch * big + (rows - 1) * rise
         val front = me.up.size + me.down.size
         val row = maxOf(me.up.size, me.down.size)
         val live = n == 0 && front > 0
-        val rowSize = if (live) 1.15f else 0.8f
+        // A hand that big needs the space more.
+        val rowSize = if (live) 1.15f else if (rows > 2) 0.5f else 0.8f
         buttonsY = (h - floor) + high + if (live) ch * rowSize + 46 * d else 40 * d
         val frontY = if (live) floor - ch * rowSize / 2 - 6 * d else h - buttonsY - 30 * d - ch * rowSize / 2
         fun line(cards: List<Card>, zone: Zone, dy: Float, z: Float) = cards.forEachIndexed { i, c ->
@@ -419,6 +425,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
             put(c, zone, s.me, x, y, jitter(c.id, 5) * 3, rowSize, z + i * 0.1f + if (c.id == hover) 5 else 0, null)
             val can = c.id in s.playable
             sprites[c.id]?.let { it.dim = live && s.turn == s.me && !can && (zone == Zone.UP || me.up.isEmpty()); it.glow = can && s.turn == s.me && !on }
+            rest(c.id, x, frontY + dy - if (on) 18 * d else 0f, 0f, rowSize, z + i * 0.1f)
             if (can || zone == Zone.UP) list += Spot(c.id, (if (zone == Zone.UP) c.face.spoken else "face-down card ${i + 1}"), RectF(x - cw * rowSize / 2, y - ch * rowSize / 2, x + cw * rowSize / 2, y + ch * rowSize / 2), can, on)
         }
         line(me.down, Zone.DOWN, 5 * d, 300f)
@@ -447,6 +454,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
             val grow = if (over) 1.75f else 1f
             put(c, Zone.HAND, s.me, x.coerceIn(cw * size * grow / 2 + gap, w - cw * size * grow / 2 - gap), y - if (over) high * 0.8f else 0f, if (over) 0f else jitter(c.id, 4) * 2.5f, size * grow, 400f + i + if (over) 50 else 0, s.texts[c.id])
             sprites[c.id]?.let { it.dim = false; it.glow = false }
+            rest(c.id, x, y, 0f, size, 400f + i)
             if (!judging) list += Spot(c.id, s.texts[c.id].orEmpty(), RectF(x - cw * size / 2, y - high / 2, x + cw * size / 2, y + high / 2), c.id in s.playable, on)
         }
         val rows = (me.hand.size + 3) / 4
@@ -775,20 +783,38 @@ class Stage(private val shelf: Shelf, val d: Float) {
     private var held = 0
     private var downX = 0f
     private var downY = 0f
+    /** Where the finger was when it last changed card. */
+    private var lastX = 0f
+    private var lastY = 0f
     private var lastPlayed = 0
 
-    private fun handUnder(x: Float, y: Float): Int {
+    private var pickedBefore = emptyList<Int>()
+
+    /** Which of your cards you can see at that point, or the nearest one if you've only just missed. */
+    fun under(x: Float, y: Float): Int {
         val s = show ?: return 0
-        return sprites.values.filter { it.owner == s.me && s.me >= 0 && it.burning < 0 && !it.leaving && (it.zone == Zone.HAND || it.zone == Zone.UP || it.zone == Zone.DOWN) && (it.zone == Zone.HAND || it.id in s.playable) }
-            .filter { abs(x - it.x.to) < cw * it.size.to / 2 + 3 * d && y > it.y.to - ch * it.size.to / 2 - 6 * d && y < it.y.to + ch * it.size.to / 2 + 26 * d }
-            .maxByOrNull { it.z }?.id ?: 0
+        if (s.me < 0) return 0
+        var best = 0; var bestZ = -1f; var bestMiss = 26 * d
+        for (sp in sprites.values) {
+            if (sp.owner != s.me || sp.burning >= 0 || sp.leaving) continue
+            if (sp.zone != Zone.HAND && (sp.id !in s.playable || sp.zone != Zone.UP && sp.zone != Zone.DOWN)) continue
+            // Turned to line up with the card, however it's lying.
+            val a = Math.toRadians(-sp.restTurn.toDouble())
+            val dx = x - sp.restX; val dy = y - sp.restY
+            val outX = abs(dx * cos(a) - dy * sin(a)).toFloat() - cw * sp.restSize / 2
+            val outY = abs(dx * sin(a) + dy * cos(a)).toFloat() - ch * sp.restSize / 2
+            val miss = hypot(outX.coerceAtLeast(0f), outY.coerceAtLeast(0f))
+            if (miss == 0f && sp.restZ > bestZ || bestZ < 0 && miss < bestMiss && miss > 0f) { best = sp.id; if (miss == 0f) bestZ = sp.restZ else bestMiss = miss }
+        }
+        return best
     }
 
     /** Says whether the finger landed on something of yours. */
     fun down(x: Float, y: Float): Boolean {
-        downX = x; downY = y
-        val id = handUnder(x, y)
+        val id = under(x, y)
         if (id == 0) return false
+        downX = x; downY = y
+        lastX = x; lastY = y
         hover = id
         Feel.lift()
         aim()
@@ -802,10 +828,10 @@ class Stage(private val shelf: Shelf, val d: Float) {
         }
         if (hover == 0) return
         val s = show ?: return
-        val card = sprites[hover] ?: return
         val up = downY - y
-        if (up > 34 * d && up > abs(x - downX) * 0.8f && s.together != Together.SWAP) {
+        if (up > 44 * d && up > abs(x - downX) && s.together != Together.SWAP) {
             if (hover in s.playable) {
+                pickedBefore = picked
                 held = hover
                 if (hover !in picked) pick(hover)
                 Feel.lift()
@@ -813,11 +839,10 @@ class Stage(private val shelf: Shelf, val d: Float) {
             }
             return
         }
-        // Running a finger along your hand, card by card.
-        val near = s.mine?.hand.orEmpty().mapNotNull { sprites[it.id] }.filter { it.zone == Zone.HAND && abs(it.y.to - card.y.to) < ch }
-        if (card.zone != Zone.HAND || near.isEmpty()) return
-        val next = if (s.game == Game.TASTE) spots.firstOrNull { it.id > 0 && it.box.contains(x, y) }?.id ?: hover else near.minBy { abs(it.x.to - x) + if (it.id == hover) -5 * d else 0f }.id
-        if (next != hover) { hover = next; Feel.riffle(); downX = x; downY = y; aim() }
+        // Running a finger along your hand, card by card. No thumb is ever quite still, so a wobble doesn't count.
+        if (hypot(x - lastX, y - lastY) < 9 * d) return
+        val next = under(x, y)
+        if (next != 0 && next != hover) { hover = next; Feel.riffle(); lastX = x; lastY = y; if (y > downY) downY = y; downX = x; aim() }
     }
 
     private fun drag(x: Float, y: Float) {
@@ -832,7 +857,8 @@ class Stage(private val shelf: Shelf, val d: Float) {
         val was = held; val on = hover
         held = 0; hover = 0
         if (was != 0) {
-            if (y < downY - 70 * d) play() else { picked = emptyList(); aim() }
+            // Not far enough to mean it, so everything goes back the way it was.
+            if (y < downY - 80 * d) play() else { picked = pickedBefore; aim() }
             return
         }
         if (on != 0) { tap(on); return }
@@ -945,6 +971,16 @@ class Stage(private val shelf: Shelf, val d: Float) {
         for (sp in splats) splat(c, sp)
     }
 
+    /** Draws every card as a block of colour that is its number, so that a test can tell which one is really on top. */
+    fun drawNumbers(c: Canvas) {
+        for (sp in sprites.values.sortedBy { it.z }) {
+            if (sp.owner != show?.me || sp.zone == Zone.PILE) continue
+            c.save(); c.translate(sp.x.at, sp.y.at + if (sp.dim) LOW * d else 0f); c.rotate(sp.turn.at); c.scale(sp.size.at, sp.size.at)
+            pen.reset(); pen.isAntiAlias = false; pen.color = Color.BLACK or sp.id
+            c.drawRect(-cw / 2, -ch / 2, cw / 2, ch / 2, pen); c.restore()
+        }
+    }
+
     private fun guyColor(place: Int): Int = view?.seats?.indexOfFirst { it.place == place }?.takeIf { it >= 0 }?.let { style.seats[it % 8] } ?: style.seats[0]
 
     /** What's under the pile: the colour to match, and which way play is going. */
@@ -1024,7 +1060,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
         val turn = sp.turn.at + (sp.x.v / (140 * d)).coerceIn(-13f, 13f)
         val size = sp.size.at * (1 + lift * 0.1f)
         val squeeze = abs(cos(PI.toFloat() * sp.flip.at)).coerceAtLeast(0.03f)
-        val low = if (sp.dim) 7 * d else 0f
+        val low = if (sp.dim) LOW * d else 0f
         c.save()
         c.translate(sp.x.at, sp.y.at + bob + low)
         c.rotate(turn)
@@ -1227,6 +1263,8 @@ class Stage(private val shelf: Shelf, val d: Float) {
         /** Things to throw at each other. */
         val TOSSES = listOf("🍅", "❤️", "❄️", "💩", "🎉")
         private val FIRE = intArrayOf(Color.parseColor("#FFD35C"), Color.parseColor("#FF8A1F"), Color.parseColor("#FF4A1C"))
+        /** How far cards that can't be played sink. */
+        private const val LOW = 7
         /** Seconds between the ticks of the bomb, from plenty of time to none at all. */
         private val BEATS = floatArrayOf(1.25f, 0.85f, 0.52f, 0.3f, 0.15f)
     }
