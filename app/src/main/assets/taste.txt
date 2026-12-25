@@ -499,3 +499,351 @@ A man who says he’s from the gas board
 !Edging during evensong
 !A shit tattoo of a shit
 !Spit-roasting, with or without the pig
+
+# --- Second batch: rude prompts ---
+!The new AI assistant keeps suggesting ____.
+!Terms and conditions apply. By clicking “agree”, you consent to ____.
+!This flat comes fully furnished, with a balcony and ____.
+!Customers who bought this also bought ____.
+!My annual appraisal mentioned “a worrying interest in ____.”
+!Welcome aboard. In the seat pocket in front of you, you’ll find ____.
+!The archaeologists opened the tomb and immediately regretted ____.
+!What did the Romans ever do for us? ____.
+!Lost: one ____. Sentimental value. Please don’t open it.
+!The aliens landed, took one look at ____, and left.
+!Coming this autumn to BBC Two: “Britain’s Best ____.”
+!The hostage-taker has three demands: a helicopter, a million pounds and ____.
+!My New Age healer cured me with ____.
+!In a shock move, the bishop has endorsed ____.
+!Previously on this family: ____.
+!The escape room was fine until we found ____.
+!I’ve been banned from Wetherspoons for ____.
+!According to the prophecy, the chosen one will be defeated by ____.
+!Our marriage counsellor quit after hearing about ____.
+!Day 47 on the desert island. I have fallen in love with ____.
+!The menu says “market price”. It’s ____.
+!Unfortunately, your travel insurance doesn’t cover ____.
+!The magician reached into his hat and pulled out ____.
+!And the Nobel Prize for ____ goes to a very confused man from Hull.
+!My personal trainer calls it a warm-up. I call it ____.
+!The vet looked at the hamster, looked at me, and said, “____.”
+!Nobody at the school reunion could believe I’d become famous for ____.
+!Breaking: man arrested at Alton Towers with ____.
+!The first rule of the parish council is that we don’t talk about ____.
+!What’s in the box? ____.
+!My boss walked in on me and ____.
+!This perfume has notes of bergamot, leather and ____.
+!The cult seemed nice at first. Then came ____.
+!I asked for a sign from God. I got ____.
+!Shakespeare’s lost play: “____, or What You Will.”
+!Try our new meal deal: a sandwich, a drink and ____.
+!The satnav said “turn around when possible”. I’d just seen ____.
+!The village has only one tourist attraction: ____.
+!Grandad came back from the war with a medal and ____.
+!Mindfulness tip: breathe in ____, breathe out ____.
+!The museum has finally returned ____ to Greece.
+!My tattoo artist sneezed. Now I’ve got ____ on my back.
+!The divorce settlement: she keeps the dog, I keep ____.
+!Little-known fact: Henry VIII died of ____.
+!The office Secret Santa has gone too far this year. I got ____.
+!My autobiography is called “____: A Life”.
+!In space, no one can hear ____.
+!The jury was shown ____ and asked to leave the room.
+!What’s that on the X-ray? ____.
+!Our band broke up over ____.
+!To unlock this door, first solve the riddle of ____.
+!The wedding invitation said “no phones, no speeches, no ____.”
+!Neighbourhood Watch update: ____ has been spotted again.
+!Dragons’ Den has never recovered from ____.
+!The scariest thing about turning forty is ____.
+!I swallowed a fly. Then I swallowed ____ to catch the fly.
+!You’re through to the complaints department. For ____, press three.
+!My imaginary friend left me for ____.
+!The camping trip took a turn when somebody packed ____ instead of the tent.
+!The Great British Bake Off showstopper this week is ____.
+!How we met: ____. How it ended: ____.
+!The hypnotist clicked his fingers, and now I can’t stop ____.
+!This year’s Turner Prize goes to ____ in a dimly lit room.
+!Before he found God, he was best known for ____.
+!Smart speaker, dim the lights and order ____.
+!If you love something, set it free. Unless it’s ____.
+!The bouncer took my ID, my shoes and ____.
+!Every pub has a legend. Ours is about a landlord, a goat and ____.
+!First prize in the meat raffle: ____.
+!Congratulations! You’ve been matched with ____.
+
+# --- Second batch: rude answers ---
+!A sentient sat nav with a drinking problem
+!The office printer’s sexual tension
+!Getting ghosted by a chatbot
+!A PowerPoint about your ex, with transitions
+!Forgetting to mute yourself at the crucial moment
+!Forty unread messages from someone called Big Dave
+!Putting your genitals on LinkedIn as a skill
+!A password that’s just your safe word with a capital letter
+!An Uber driver who knows your real name
+!Deepfaking your own alibi
+!A smart fridge that judges what you’ve been doing with the cucumbers
+!Being cancelled by your own children
+!An emotional support ferret with a criminal record
+!Seagulls that have tasted human flesh
+!Getting pecked to death by something small and determined
+!A horse that’s hung like a slightly different horse
+!Being out-shagged by a tortoise
+!Pigeon gang violence
+!Bribing a police dog
+!A parrot that only repeats what it heard on Tuesday
+!Taxidermy that’s still a bit warm
+!One vengeful otter
+!Badger-baiting, but the badger’s doing the baiting
+!A cat’s arse at eye level
+!Swinging both ways on a rope over a river
+!Losing your dignity to a rugby song
+!Full penetration by the second course
+!Going commando at a trampolining competition
+!A sports massage from your actual uncle
+!The unspoken rules of the sauna
+!Slathering up in goose fat for no stated reason
+!Pulling a hamstring during foreplay
+!A yoga instructor with unresolved rage
+!Showering next to the entire second team
+!Taking performance-enhancing drugs for the egg-and-spoon race
+!Punching a clown because he asked you to
+!A naked man on the roof of B&Q
+!Overthrowing the government between lunch and tea
+!A coup led by dinner ladies
+!War crimes, but whimsical
+!Declaring yourself King of the roundabout
+!Tax fraud in a sexy little hat
+!Laundering money through a hedgehog sanctuary
+!A bribe in the form of cheese
+!Voting for whoever’s got the nicest arse
+!Being deported from Legoland
+!Leaking state secrets for a cheeseboard
+!A sniper with hay fever
+!Beheading, but make it a team-building day
+!The guillotine’s “family discount”
+!A plague of something new and embarrassing
+!Viking foreplay
+!Being burned as a witch for owning a wok
+!Medieval contraception, which is a sheep’s stomach and hope
+!Rasputin’s to-do list
+!Catching something from a haunted dildo
+!A Victorian ghost who’s really into feet
+!Ancient Egyptian porn, drawn from the side
+!Mating rituals of the middle manager
+!Accidentally summoning Satan with a sourdough starter
+!Hell’s waiting room, with a broken vending machine
+!Selling your soul and getting vouchers
+!Jesus, but he’s had a couple
+!Speaking in tongues at the drive-through
+!A nun with a flick knife
+!Confessing to things the priest had never heard of
+!A vow of silence broken by a single “fuck”
+!Worshipping a turnip that looks like Dad
+!An exorcism on a budget
+!Heaven’s smoking area
+!The Holy Ghost in a tight vest
+!Getting high on incense and proposing to the organist
+!A strip club with a carvery
+!A foot-long that turned out to be a metaphor
+!Hallucinating on out-of-date prawns
+!Eating the evidence
+!Botulism, à la carte
+!A sommelier who spits it back into your mouth
+!The cheese that made Uncle Phil cry blood
+!Soup, applied externally
+!Getting intimate with a warm baguette
+!Licking the salad bar to claim it
+!Deep-frying something that was still talking
+!A Michelin-starred war on your colon
+!Custard at body temperature
+!A vegan with a taste for revenge
+!Tripping balls in a branch of Dunelm
+!Magic beans that were definitely ecstasy
+!Doing acid at the Antiques Roadshow
+!Being the only sober person at a christening
+!Swapping your kidneys for a pony
+!A hangover with its own postcode
+!Waking up handcuffed to a Dalek
+!Downing a yard of someone’s signature cocktail, “The Divorce”
+!Absinthe before breakfast
+!Regaining consciousness halfway through a haka
+!The last of the summer crack
+!Whatever they were smoking when they designed Milton Keynes
+!Being dumped by carrier pigeon
+!A love triangle that’s really more of a hexagon
+!Proposing with a haribo ring and an ultimatum
+!Your partner’s “work wife”, Steve
+!Marrying for the parking space
+!Polyamory, but with a rota and a laminator
+!Divorcing over the thermostat
+!Dirty talk in a Brummie accent
+!Consensual biting
+!A sex position called “The Reluctant Plumber”
+!Role play where he’s the bailiff and you’re the telly
+!Reverse cowgirl on a reclining chair with a mind of its own
+!Forgetting their name but remembering their star sign
+!A walk of shame through a farmers’ market
+!Aggressive cuddling
+!Tantric sex with frequent snack breaks
+!Accidentally joining the mile-low club, in a submarine
+!A mannequin you’ve grown close to
+!Moaning the wrong sibling’s name
+!Someone else’s knickers in the glove box
+!A love letter written entirely in passive aggression
+!Sensually assembling a bookcase
+!Being ridden like a broken rental scooter
+!A vasectomy performed by a man in a hurry
+!Donating your body to science before you’ve finished with it
+!Getting a second opinion from a man in the pub
+!A rash that spells out a name
+!An organ transplant from a complete bastard
+!Coughing on demand
+!Extreme unction with chilli oil
+!The nurse who laughs
+!Undergoing an MRI with something metal and unmentionable
+!Leeches, but the sexy kind
+!Mistaking the defibrillator for a waffle iron
+!Self-diagnosing with scurvy again
+!A mortician who does birthday parties
+!Death by a thousand paper hats
+!Faking a limp for sympathy and discounts
+!Falling into the open grave at someone else’s funeral
+!Ending up as a true crime podcast
+!A body wrapped in a novelty beach towel
+!Hiring a hitman on Gumtree
+!Being an accessory to something kinky and illegal
+!The getaway driver’s learner plates
+!Robbing a bank in your own work uniform
+!A shiv made from a selfie stick
+!Life in prison with a man who hums
+!Identity theft by someone with worse credit
+!The murder weapon, still in its gift wrap
+!Assassination by unsolicited chiropractor
+!Punching above your weight and then punching a horse
+!A gang of feral pensioners
+!Joining the Freemasons for the aprons
+!A midlife crisis on a unicycle
+!Buying a motorbike to impress nobody
+!Screaming at a sunset
+!Peaking in 2003 and never recovering
+!Being the attractive one in an ugly group
+!Living in a yurt out of spite
+!Quitting your job by interpretive violence
+!An HR meeting about “the incident with the stapler”
+!A team-building exercise that ended in a pregnancy
+!Microwaving fish as an act of war
+!Shagging your way to regional manager
+!The intern who’s seen too much
+!Crying in the stationery cupboard with your trousers round your ankles
+!A mildly erotic health and safety video
+!Expenses claims for “personal lubrication”
+!Hot-desking with a corpse
+!A Zoom background that didn’t load in time
+!Getting your lanyard caught in something moist
+!An unsolicited trombone solo
+!A one-man show about your prostate
+!Performance art that needs a mop
+!Jazz hands during sex
+!A life-drawing class where nobody booked a model
+!Nude ventriloquism
+!Musical theatre as a coping mechanism
+!Getting heckled at your own vigil
+!A mime trapped in an actual box
+!The director’s cut of your conception
+!Method acting as a lamp post
+!Opera, but it’s all about chlamydia
+!Slipping into something more comfortable, like a coma
+!A sinkhole full of regret and shopping trolleys
+!Weather that feels personal
+!Getting a stiffy from the wind farm
+!Being swept out to sea on an inflatable flamingo
+!A caravan rocking for reasons unknown
+!Bodily contact on the Northern line
+!Pulling the emergency cord for a bit of attention
+!Hitchhiking with a loaded baguette
+!Joyriding a mobility scooter through Lidl
+!A mid-air collision of parachutists who’d just broken up
+!Being mistaken for luggage
+!Getting frisked by someone who’s clearly not staff
+!A duty-free bottle of regret
+!Sunburn in the shape of someone else’s hand
+!Drunk karaoke at the wrong funeral
+!An all-inclusive resort with an escape committee
+!Being adopted by wolves and disappointing them
+!Your mum’s friend Sandra after three rosés
+!A great-aunt with a “photography business”
+!Dad’s secret second barbecue
+!Grandma winning at strip poker
+!Being the family member they whisper about
+!A half-brother nobody’s explained yet
+!Uncle Barry’s “special” eggnog
+!Fighting your sister for the urn
+!A cousin who’s just out and already back in
+!Generational trauma, gift-wrapped
+!Blackmailing your nephew over a game of Monopoly
+!Losing the inheritance to a donkey sanctuary
+!The bit of Mum’s diary we all pretend not to have read
+!Being conceived in a Little Chef
+!A haunted caravan full of swingers
+!The world’s least sexy whisper
+!An alarming amount of eye contact
+!Moist, as a lifestyle
+!A whistle that only perverts can hear
+!Violence, lovingly prepared
+!A suspicious lack of furniture
+!Two grown men sharing one pair of trousers
+!Being tickled by someone you owe money to
+!A slow, deliberate wink from a farmer
+!Whatever the opposite of dignity is
+!Turning up naked and saying it was on the invitation
+!Getting away with it, almost
+
+# --- Second batch: clean ---
+The self-driving car took me to ____ instead.
+Today’s lucky item for Capricorns is ____.
+We asked a hundred people to name something you’d find in a shed. The top answer was ____.
+The Loch Ness Monster turned out to be ____.
+This jigsaw has a thousand pieces, and when it’s finished it’s ____.
+I’d like to thank my mum, my agent and ____.
+The pub quiz team name everyone regrets: “____.”
+The time capsule from 1974 contained a newspaper, some coins and ____.
+My cat has started bringing home ____.
+The Wi-Fi password is ____.
+A seagull with a mortgage
+The wrong Steve
+An avalanche of tupperware lids
+Fencing with baguettes
+A very polite burglar
+Knitting a jumper for a lamp post
+Three otters in a trench coat
+The world’s slowest lift
+A crumpet with a secret
+Being beaten at chess by a toddler
+An apology from the weather
+Getting stuck in a revolving door with a tuba
+A bagpiper at the wrong house
+One wellington, forever
+Tap-dancing on a listed building
+The ghost of a disappointed librarian
+A submarine made of cardboard
+Whispering to vegetables
+A parade nobody asked for
+Mistaking a statue for your blind date
+Emergency bunting
+A yodelling postman
+Rolling a cheese down a hill and then chasing it
+Discovering that you’ve been the villain all along
+A suspicious number of teapots
+An invisible dog on a very real lead
+The committee for deciding who’s on the committee
+Winning a year’s supply of cress
+A tortoise with somewhere to be
+Applauding the sunset
+Hiding from the neighbours in your own hedge
+A snowman in July
+Being knighted by accident
+Bubble wrap diplomacy
+The last bus to Grimsby
+A penguin in charge of the buffet

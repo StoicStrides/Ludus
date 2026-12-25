@@ -61,7 +61,8 @@ class GamesTest {
     /** Every card in the game, for the games that show how many there are of each. */
     private fun cards(show: Show, rules: Rules, size: Int): Int? = when (show.game) {
         Game.SHITHEAD -> show.places.sumOf { it.hand.size + it.up.size + it.down.size } + show.deck + show.pile.size + show.gone
-        Game.CHEAT -> show.places.sumOf { it.hand.size } + show.pile.size
+        Game.CHEAT, Game.SEVENS -> show.places.sumOf { it.hand.size } + show.pile.size
+        Game.FISH -> show.places.sumOf { it.hand.size + it.up.size * 4 } + show.deck
         else -> null
     }
 
@@ -76,7 +77,9 @@ class GamesTest {
         }
         if (me < 0) assertTrue(show.playable.isEmpty() && show.buttons.isEmpty() && show.heat < 0)
         if (me != show.turn) assertTrue(show.heat < 0)
-        assertTrue(show.playable.all { id -> show.mine!!.run { hand + up + down }.any { it.id == id } })
+        // In Old Maid, it's somebody else's cards that you play with.
+        val from = if (show.target >= 0 && me == show.turn) show.places[show.target] else show.mine
+        assertTrue(show.playable.all { id -> from!!.run { hand + up + down }.any { it.id == id } })
         // It survives being sent.
         val view = View(12, "a", "b", emptyList(), show.game, show = show, beats = rules.beats.toList())
         assertEquals(view, (Message.read(Message.Table(view).bytes()) as Message.Table).view)
@@ -102,4 +105,8 @@ class GamesTest {
     @Test fun snap() = many(Game.SNAP, 12)
     @Test fun fuse() = many(Game.FUSE, 24)
     @Test fun taste() = many(Game.TASTE, 10)
+    @Test fun fish() = many(Game.FISH, 24)
+    @Test fun maid() = many(Game.MAID, 24)
+    @Test fun spoons() = many(Game.SPOONS, 20)
+    @Test fun sevens() = many(Game.SEVENS, 24)
 }

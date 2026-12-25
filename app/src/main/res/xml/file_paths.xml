@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for handing a new version of Ludus, once it's been checked, to Android's own installer. -->
+<paths>
+    <files-path name="updates" path="updates/" />
+</paths>

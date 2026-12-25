@@ -25,6 +25,7 @@ import app.ludus.core.Do
 import app.ludus.core.Face
 import app.ludus.core.Fx
 import app.ludus.core.Game
+import app.ludus.core.Guise
 import app.ludus.core.House
 import app.ludus.core.Mark
 import app.ludus.core.Pack
@@ -94,6 +95,16 @@ class Stage(private val shelf: Shelf, val d: Float) {
 
     private class Flyer(val what: Int, val x0: Float, val y0: Float, val x1: Float, val y1: Float, val at: Int, val spin: Float) { var t = 0f }
     private class Splat(val what: String, val x: Float, val y: Float, val turn: Float) { var age = 0f }
+    private class Spoon(x: Float, y: Float) {
+        val x = Spring(x); val y = Spring(y); val turn = Spring(Random.nextFloat() * 200 - 100); val size = Spring(1f)
+        /** Who has it, or -1. */
+        var owner = -1
+    }
+
+    /** Somebody making a scene. */
+    private class Cry(val emote: Emote, var x: Float, var y: Float, val vx: Float, val vy: Float, val size: Float, val turn: Float, val life: Float) { var age = 0f; val seed = Random.nextFloat() * 6 }
+    private class Fuss { var n = 0; var at = 0f; var what = -1 }
+
     private class Ghost(val sprite: Bitmap, var x: Float, var y: Float, var vx: Float, var vy: Float)
 
     // --- What the app sets ---
@@ -116,6 +127,8 @@ class Stage(private val shelf: Shelf, val d: Float) {
     /** These cards need something else to be chosen before they can be played. */
     var onAsk: (List<Int>, Ask) -> Unit = { _, _ -> }
     var onSeat: (Int) -> Unit = {}
+    /** Whether you want to see what everybody else is shouting. */
+    var hearOthers = true
 
     // --- What the app reads ---
 
@@ -130,6 +143,12 @@ class Stage(private val shelf: Shelf, val d: Float) {
     var lineY by mutableStateOf(0f)
         private set
     var hint by mutableStateOf<String?>(null)
+        private set
+    /** When you're the judge, the answer that you've got your eye on, or -1. */
+    var favourite by mutableStateOf(-1)
+        private set
+    /** You've grabbed a spoon, but the host hasn't heard yet. */
+    var grabbed by mutableStateOf(false)
         private set
 
     // --- The table ---
@@ -162,6 +181,16 @@ class Stage(private val shelf: Shelf, val d: Float) {
     private val bombX = Spring(0f); private val bombY = Spring(0f); private val bombSize = Spring(0f)
     private var tickAt = 0f
     private var throb = 0f
+    private val spoons = ArrayList<Spoon>()
+    private var spoonAt = 0L
+    /** Someone grabbed at nothing, so what comes next is their own fault. */
+    private var falseAlarm = false
+    private val cries = ArrayList<Cry>()
+    private val fusses = HashMap<String, Fuss>()
+    private var gavel = -1f
+    private var gold = 0f
+    /** The answer that was turned over last. */
+    private var lastOpened = -1
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -203,16 +232,24 @@ class Stage(private val shelf: Shelf, val d: Float) {
     /** Where things to do with a player happen. */
     private fun at(place: Int): Pair<Float, Float> = if (place == show?.me || place < 0) w / 2 to h - bottom - ch * 1.3f else guy(place).let { it.x to it.y }
 
-    private val pileX: Float get() = if (hasDeck) w / 2 + cw * 0.68f else w / 2
+    /** Where you are yourself: by the words above your cards. */
+    private val myX: Float get() = 29 * d
+    private val pileX: Float get() = if (hasDeck && !pond) w / 2 + cw * 0.68f else w / 2
     private val pileY: Float get() = when (show?.game) {
         Game.TASTE -> top + 134 * d + ch * 0.95f
         Game.SNAP -> h * 0.43f
         Game.FUSE -> h * 0.4f
         Game.SHITHEAD -> h * 0.435f
+        Game.MAID -> top + 226 * d + ch * 0.36f
+        Game.FISH -> h * 0.42f
+        Game.SPOONS -> h * 0.4f
         else -> h * 0.45f
     }
-    private val deckX: Float get() = w / 2 - cw * 0.78f
-    private val hasDeck: Boolean get() = when (show?.game) { Game.SHITHEAD, Game.RIOT, Game.FUSE -> true; else -> false }
+    private val pond: Boolean get() = show?.game == Game.FISH
+    private val deckX: Float get() = if (pond) w / 2 else w / 2 - cw * 0.78f
+    private val hasDeck: Boolean get() = when (show?.game) { Game.SHITHEAD, Game.RIOT, Game.FUSE, Game.FISH -> true; else -> false }
+    /** Whether your finger is choosing from someone else's hand. */
+    private fun picking(s: Show) = s.game == Game.MAID && s.turn == s.me && s.me >= 0 && s.target >= 0
     private val wordsY: Float get() = if (show?.game == Game.TASTE) h * 0.5f else pileY + ch * 0.62f
 
     // --- What's true now ---
@@ -226,15 +263,37 @@ class Stage(private val shelf: Shelf, val d: Float) {
         house = next.house
         if (after == null) {
             sprites.clear(); order.clear(); picked = emptyList(); spots = emptyList(); hint = null
-            fx.clear(); later.clear(); endCascade(); guys.clear()
+            fx.clear(); later.clear(); endCascade(); guys.clear(); clearProps()
             return
         }
-        if (fresh) { sprites.clear(); picked = emptyList(); fx.clear(); later.clear(); endCascade(); guys.clear(); bombSize.snap(0f) }
+        if (fresh) { sprites.clear(); picked = emptyList(); fx.clear(); later.clear(); endCascade(); guys.clear(); bombSize.snap(0f); clearProps() }
+        if (after.round != before?.round || !after.judging) { favourite = -1; if (!after.judging) lastOpened = -1 }
+        if (after.game == Game.SPOONS && after.buttons.isNotEmpty() && after.round != before?.round) grabbed = false
+        next.beats.lastOrNull { it.fx == Fx.REVEAL }?.let { b -> lastOpened = b.n; after(2.4f) { if (lastOpened == b.n) { lastOpened = -1; aim() } } }
         if (after.over && before?.over == false) later.clear()
         aim(beats = next.beats, before = before.takeUnless { fresh })
         for (beat in next.beats) happen(beat, before)
         for (toss in next.tosses) fly(toss.from, toss.to, toss.what)
-        if (after.turn == after.me && after.me >= 0 && !after.over && before?.turn != after.turn && after.game != Game.SNAP) Feel.yourGo()
+        val judge = after.game == Game.TASTE && after.turn == after.me && after.me >= 0 && !after.over
+        if (judge && (fresh || before?.turn != after.turn)) appoint()
+        if (after.game == Game.MAID && after.me >= 0) {
+            if (after.target == after.me && after.pointing != 0 && after.pointing != before?.pointing) { Feel.touched(); sprites[after.pointing]?.let { it.turn.v += (Random.nextFloat() - 0.5f) * 260 } }
+            val had = before?.mine?.hand.orEmpty().any { it.face == Face.Joker }; val has = after.mine?.hand.orEmpty().any { it.face == Face.Joker }
+            // Only this phone knows, so it only whispers.
+            if (!fresh && has && !had) { Feel.secret(); fx.pop(w / 2, h - bottom - ch * 1.5f, "Oh no. Act natural", style.bad, 24f) }
+            if (!fresh && had && !has && !after.over) { Feel.relief(); fx.pop(w / 2, h - bottom - ch * 1.5f, "It’s gone!", style.good, 28f) }
+        }
+        if (after.turn == after.me && after.me >= 0 && !after.over && before?.turn != after.turn && after.game != Game.SNAP && !judge) Feel.yourGo()
+    }
+
+    private fun clearProps() { spoons.clear(); cries.clear(); fusses.clear(); gavel = -1f; gold = 0f; favourite = -1; grabbed = false; lastOpened = -1 }
+
+    /** Nobody should have to be told twice that they're the judge. */
+    private fun appoint() {
+        gavel = 0f
+        after(0.34f) { Feel.gavel(); fx.shake(9f); fx.wave(w / 2, h * 0.53f, GOLD[0], 260f, 0.5f, 12f) }
+        after(0.62f) { fx.shake(13f); fx.wave(w / 2, h * 0.53f, GOLD[1], 380f, 0.6f, 16f); fx.burst(Bit.SPARK, 40, w / 2, h * 0.53f, GOLD, 520f, 0.8f, 3f, 60f, 500f) }
+        fx.banner("You’re the judge!", GOLD[0], h * 0.31f, under = "Order! Order!", hold = 1.9f)
     }
 
     private fun canSee(c: Card) = c.face != Face.Back
@@ -284,21 +343,27 @@ class Stage(private val shelf: Shelf, val d: Float) {
             val mini = 0.3f
             val room = min(w / others.size - 14 * d, 78 * d)
             val handY = g.y + g.r + 21 * d + ch * mini / 2
-            if (s.game != Game.TASTE) one.hand.forEachIndexed { i, c ->
+            if (place == s.target && picking(s)) fan(s, one.hand, place, ::put)
+            else if (s.game != Game.TASTE) one.hand.forEachIndexed { i, c ->
                 val n = one.hand.size
+                val up = s.game == Game.MAID && c.id == s.pointing && place == s.target
                 val gap = if (n > 1) min(cw * mini * 0.5f, (room - cw * mini) / (n - 1)) else 0f
                 val k = i - (n - 1) / 2f
                 val open = s.over && canSee(c)
-                put(c, Zone.HAND, place, g.x + k * gap, handY + abs(k) * abs(k) * 0.16f * d * min(1f, 6f / n), (k * 5f * min(1f, 7f / n)), if (open) mini * 1.1f else mini, 10f + i)
+                put(c, Zone.HAND, place, g.x + k * gap, handY + abs(k) * abs(k) * 0.16f * d * min(1f, 6f / n) - if (up) 9 * d else 0f, (k * 5f * min(1f, 7f / n)), if (up) mini * 1.3f else if (open) mini * 1.1f else mini, 10f + i + if (up) 50 else 0)
             }
             // With a full table there's less room for each of them.
             val fit = min(1f, (w / others.size - 5 * d) / (cw * 1.05f))
-            one.up.forEachIndexed { i, c -> put(c, Zone.UP, place, g.x + (i - (one.up.size - 1) / 2f) * cw * 0.35f * fit, handY + ch * 0.39f, 0f, 0.33f * fit, 9f + i * 0.1f) }
+            val step = min(cw * 0.35f * fit, if (one.up.size > 1) (w / others.size - 8 * d - cw * 0.33f * fit) / (one.up.size - 1) else 0f)
+            one.up.forEachIndexed { i, c -> put(c, Zone.UP, place, g.x + (i - (one.up.size - 1) / 2f) * step, handY + ch * 0.39f, 0f, 0.33f * fit, 9f + i * 0.1f) }
             one.down.forEachIndexed { i, c -> put(c, Zone.DOWN, place, g.x + (i - (one.down.size - 1) / 2f) * cw * 0.35f * fit, handY + ch * 0.39f + 4 * d, 0f, 0.33f * fit, 8f + i * 0.1f) }
         }
         val list = ArrayList<Spot>()
+        if (s.mine == null) { buttonsY = bottom + TRAY * d; lineY = h - bottom - (TRAY + 24) * d }
         s.mine?.let { mine(s, it, ::put, list) }
         answers(s, ::put, list)
+        if (picking(s)) s.places[s.target].hand.forEachIndexed { i, c -> sprites[c.id]?.let { sp -> list += Spot(c.id, "card ${i + 1} of ${name(s.target)}’s ${s.places[s.target].hand.size}", RectF(sp.restX - cw / 2, sp.restY - ch / 2, sp.restX + cw / 2, sp.restY + ch / 2), true, c.id in picked) } }
+        aimSpoons(s, beats, jump)
 
         // Whatever isn't on the table any more has to go somewhere.
         val burned = beats.any { it.fx == Fx.BURN }
@@ -316,6 +381,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
                     sp.leaving = true; sp.age = 0f; sp.wait = min(gone++ * 0.012f, 0.3f)
                     val (tx, ty) = when {
                         s.game == Game.SNAP -> if (winner == s.me) w / 2 to h - bottom - 190 * d else guy(winner).run { x to y + 60 * d }
+                        s.game == Game.FISH && sp.owner >= 0 -> { sp.size.to = 0.33f; if (sp.owner == s.me) w / 2 to lineY + 30 * d else guy(sp.owner).run { x to y + r + 21 * d + ch * 0.54f } }
                         s.game == Game.TASTE -> if (sp.zone == Zone.HAND) w / 2 to h + ch * 2 else -cw * 2 to h * 0.3f
                         beats.any { it.fx == Fx.CLEAR } -> w + cw * 1.4f to pileY - ch * 0.4f
                         hasDeck -> deckX to pileY
@@ -323,13 +389,21 @@ class Stage(private val shelf: Shelf, val d: Float) {
                     }
                     sp.x.to = tx + (Random.nextFloat() - 0.5f) * cw * 0.3f; sp.y.to = ty; sp.turn.to = (Random.nextFloat() - 0.5f) * 90; sp.flip.to = 0f
                     if (s.game == Game.SNAP || hasDeck) sp.size.to = 0.35f
+                    // They go down on the table, where everybody can see what they were.
+                    if (s.game == Game.MAID || s.game == Game.FISH) sp.flip.to = sp.flip.at
                 }
             }
         }
         picked = picked.filter { id -> s.playable.contains(id) }
         spots = list
         aimBomb(s, jump)
-        hint = if (picked.size == 1 && s.game == Game.FUSE) s.mine?.hand?.firstOrNull { it.id == picked[0] }?.face?.takeIf { it.pack == Pack.FUSE }?.trick?.says else null
+        val one = picked.singleOrNull()?.let { id -> s.mine?.hand?.firstOrNull { it.id == id } }?.face
+        hint = when {
+            one == null -> null
+            s.game == Game.FUSE -> one.takeIf { it.pack == Pack.FUSE }?.trick?.says
+            s.game == Game.FISH && s.asks.isNotEmpty() -> "Tap who to ask for ${Face.many(one.rank)}"
+            else -> null
+        }
     }
 
     private fun seats(s: Show) {
@@ -338,8 +412,8 @@ class Stage(private val shelf: Shelf, val d: Float) {
             val g = guy(place)
             g.x = w * (i + 0.5f) / n
             val off = (g.x - w / 2) / (w / 2)
-            g.r = min(23 * d, w / n * 0.3f)
-            g.y = top + 74 * d + off * off * 12 * d * if (n > 2) 1 else 0
+            g.r = min(22 * d, w / n * 0.28f)
+            g.y = top + 84 * d + off * off * 12 * d * if (n > 2) 1 else 0
         }
     }
 
@@ -348,10 +422,12 @@ class Stage(private val shelf: Shelf, val d: Float) {
     private fun pile(s: Show, put: (Card, Float, Float, Float, Float, Float) -> Unit) {
         val x = pileX; val y = pileY
         val n = s.pile.size
+        if (s.game == Game.SEVENS) { for (c in s.pile) slot(s, c.face).let { (sx, sy) -> put(c, sx, sy, jitter(c.id, 3) * 2.4f, sevenSize(s), 100f + low(c.face)) }; return }
         s.pile.forEachIndexed { i, c ->
             val back = n - 1 - i
             when (s.game) {
                 Game.TASTE -> put(c, x, y, -2f, 1.75f, 100f)
+                Game.MAID -> put(c, x + (i - (n - 1) / 2f) * cw * 0.36f + if (i % 2 == 0) cw * 0.07f else 0f, y + jitter(c.id, 2) * 8 * d, jitter(c.id, 3) * 12, 0.72f, 100f + i)
                 Game.SNAP -> put(c, x + jitter(c.id, 1) * 26 * d, y + jitter(c.id, 2) * 22 * d, jitter(c.id, 3) * 34, 1.75f, 100f + i)
                 Game.CHEAT, Game.PRESIDENT -> {
                     // The ones that were just played lie side by side.
@@ -374,6 +450,58 @@ class Stage(private val shelf: Shelf, val d: Float) {
         }
     }
 
+    // --- Sevens is laid out in four columns, with the aces at the top and the kings at the bottom ---
+
+    private fun low(face: Face) = if (face.rank == 14) 1 else face.rank
+    private fun sevenTop(s: Show) = guy(others.firstOrNull() ?: 0).let { g -> top + 96 * d + g.r + 21 * d + ch * 0.36f }
+    private fun sevenRoom(s: Show): Float {
+        val n = s.mine?.hand?.size ?: 0
+        val under = if (n == 0) 90 * d else ch * (if (n <= 5) 1.12f else 1f) + (rows(n) - 1) * ch * 0.4f + 112 * d
+        return h - bottom - under - sevenTop(s)
+    }
+    private fun sevenSize(s: Show) = min(0.8f, min((w / 4 - 14 * d) / cw, sevenRoom(s) * 0.3f / ch))
+    private fun slot(s: Show, face: Face): Pair<Float, Float> {
+        val high = ch * sevenSize(s)
+        val step = min((sevenRoom(s) - high) / 12, high * 0.5f)
+        val spare = sevenRoom(s) - high - step * 12
+        return w * (face.suit.ordinal + 0.5f) / 4 * 0.94f + w * 0.03f to sevenTop(s) + spare / 2 + high / 2 + (low(face) - 1) * step
+    }
+
+    /** Someone else's cards, held out for you to take one. */
+    private fun fan(s: Show, cards: List<Card>, owner: Int, put: (Card, Zone, Int, Float, Float, Float, Float, Float, String?) -> Unit) {
+        val n = cards.size
+        val size = 1.12f
+        val y = pileY + ch * 1.24f
+        val gap = if (n > 1) min(cw * size * 0.8f, (w - cw * size - 18 * d) / (n - 1)) else 0f
+        val bend = min(1f, 7f / n)
+        cards.forEachIndexed { i, c ->
+            val k = i - (n - 1) / 2f
+            val over = c.id == hover || hover == 0 && c.id in picked
+            val x = w / 2 + k * gap; val cy = y - k * k * 1.1f * d * bend * bend
+            put(c, Zone.HAND, owner, x, cy + if (over) 26 * d else 0f, -k * 3f * bend, size * if (over) 1.1f else 1f, 390f + i * 0.1f + if (over) 60 else 0, null)
+            sprites[c.id]?.let { it.dim = false; it.glow = true }
+            rest(c.id, x, cy, -k * 3f * bend, size, 390f + i * 0.1f)
+        }
+    }
+
+    private fun aimSpoons(s: Show, beats: List<Beat>, jump: Boolean) {
+        if (s.spoons < 0) { spoons.clear(); return }
+        val held = s.places.indices.filter { s.places[it].mark == Mark.GRABBED }
+        for (b in beats) if (b.fx == Fx.SPOON || b.fx == Fx.GRABBED) spoons.firstOrNull { it.owner < 0 }?.let { it.owner = b.who; it.size.v += 6f }
+        if (held.isEmpty()) spoons.forEach { it.owner = -1 }
+        while (spoons.count { it.owner < 0 } > s.spoons) spoons.remove(spoons.last { it.owner < 0 })
+        while (spoons.count { it.owner < 0 } < s.spoons) spoons += Spoon(w / 2 + (Random.nextFloat() - 0.5f) * w, -90 * d)
+        val free = spoons.filter { it.owner < 0 }
+        free.forEachIndexed { i, sp ->
+            val a = (360f * i / free.size + 18).let { Math.toRadians(it.toDouble()) }
+            val far = if (free.size == 1) 0f else (28 + free.size * 7) * d
+            sp.x.to = w / 2 + far * sin(a).toFloat(); sp.y.to = pileY - far * cos(a).toFloat()
+            sp.turn.to = if (free.size == 1) 24f else 360f * i / free.size + 18; sp.size.to = 1f
+        }
+        for (sp in spoons) if (sp.owner >= 0) { val (x, y) = if (sp.owner == s.me) myX + 34 * d to lineY - 26 * d else guy(sp.owner).let { it.x + it.r * 0.9f to it.y - 4 * d }; sp.x.to = x; sp.y.to = y; sp.turn.to = 28f; sp.size.to = if (sp.owner == s.me) 0.7f else 0.55f }
+        if (jump || still) for (sp in spoons) { sp.x.snap(sp.x.to); sp.y.snap(sp.y.to); sp.turn.snap(sp.turn.to); sp.size.snap(sp.size.to) }
+    }
+
     /** How many rows a hand needs, so that enough of every card shows for a thumb to land on. */
     private fun rows(n: Int) = ceil(n / 7f).toInt().coerceIn(1, 4)
 
@@ -394,7 +522,8 @@ class Stage(private val shelf: Shelf, val d: Float) {
             val inRow = min(per, n - row * per)
             val k = i % per - (inRow - 1) / 2f
             val gap = if (inRow > 1) min(cw * big * 0.86f, (w - cw * big - 14 * d) / (inRow - 1)) else 0f
-            val on = c.id in picked
+            val on = c.id in picked || s.game == Game.SPOONS && c.id == s.pointing
+            val poked = s.game == Game.MAID && s.target == s.me && c.id == s.pointing
             val over = c.id == hover
             // The ones on either side make room for the one under your finger.
             val hi = me.hand.indexOfFirst { it.id == hover }
@@ -402,24 +531,27 @@ class Stage(private val shelf: Shelf, val d: Float) {
             // One row fans out. Several lie flatter, or the corners would hide each other.
             val bend = min(1f, 8f / inRow) * if (rows > 1) 0.45f else 1f
             val x = w / 2 + k * gap
-            val y = base - (rows - 1 - row) * rise + k * k * 0.9f * d * bend * bend - if (on) (if (rows > 1) 15 else 24) * d else 0f
+            val y = base - (rows - 1 - row) * rise + k * k * 0.9f * d * bend * bend - if (on || poked) (if (rows > 1) 15 else 24) * d else 0f
             val turn = k * 2.1f * bend
             put(c, Zone.HAND, s.me, x + push, y - if (over) 34 * d else 0f, turn * if (over) 0.3f else 1f, big * if (over) 1.14f else 1f, 400f + i + if (over) 100f else 0f, null)
             val can = c.id in s.playable
-            sprites[c.id]?.let { it.dim = !can && s.turn == s.me; it.glow = can && s.turn == s.me && !on }
+            sprites[c.id]?.let { it.dim = !can && s.turn == s.me && s.game != Game.MAID; it.glow = can && s.turn == s.me && !on }
             rest(c.id, x, y, turn, big, 400f + i)
             list += Spot(c.id, c.face.spoken, RectF(x - cw * big / 2, y - ch * big / 2, x + cw * big / 2, y + ch * big / 2), can, on)
         }
         val high = if (n == 0) 0f else ch * big + (rows - 1) * rise
         val front = me.up.size + me.down.size
         val row = maxOf(me.up.size, me.down.size)
-        val live = n == 0 && front > 0
+        val sets = s.game == Game.FISH
+        val live = n == 0 && front > 0 && !sets
         // A hand that big needs the space more.
-        val rowSize = if (live) 1.15f else if (rows > 2) 0.5f else 0.8f
-        buttonsY = (h - floor) + high + if (live) ch * rowSize + 46 * d else 40 * d
+        val rowSize = if (live) 1.15f else if (rows > 2 || sets) 0.5f else 0.8f
+        // There's a much bigger button in Spoons.
+        val wide = s.game == Game.SPOONS
+        buttonsY = (h - floor) + high + if (live) ch * rowSize + 46 * d else if (wide) 78 * d else 40 * d
         val frontY = if (live) floor - ch * rowSize / 2 - 6 * d else h - buttonsY - 30 * d - ch * rowSize / 2
         fun line(cards: List<Card>, zone: Zone, dy: Float, z: Float) = cards.forEachIndexed { i, c ->
-            val x = w / 2 + (i - (row - 1) / 2f) * cw * (rowSize + 0.1f)
+            val x = w / 2 + (i - (row - 1) / 2f) * min(cw * (rowSize + 0.1f), (w - 20 * d - cw * rowSize) / (row - 1).coerceAtLeast(1))
             val on = c.id in picked
             val y = frontY + dy - if (on || c.id == hover) 18 * d else 0f
             put(c, zone, s.me, x, y, jitter(c.id, 5) * 3, rowSize, z + i * 0.1f + if (c.id == hover) 5 else 0, null)
@@ -432,13 +564,17 @@ class Stage(private val shelf: Shelf, val d: Float) {
         line(me.up, Zone.UP, 0f, 310f)
         lineY = when {
             front > 0 && !live -> frontY - ch * rowSize / 2 - 17 * d
+            // Leaves room for everything they'll want to shout.
+            me.mark == Mark.OUT && n == 0 && !s.over -> h - bottom - (TRAY + 24) * d
+            wide -> h - buttonsY - 66 * d
             else -> h - buttonsY - 42 * d
         }
     }
 
     /** Cards with writing on lie flat, so that you can read them all at once. */
     private fun grid(s: Show, me: app.ludus.core.Place, put: (Card, Zone, Int, Float, Float, Float, Float, Float, String?) -> Unit, list: MutableList<Spot>) {
-        val judging = s.answers.any { a -> a.cards.any(::canSee) } || s.buttons.any { it.act == Do.READY } || s.answers.size == s.places.size - 1 && s.answers.isNotEmpty() && s.playable.isEmpty()
+        // The judge has no use for a hand, and seeing one only confuses them.
+        val judging = s.judging || s.turn == s.me && !s.over
         val gap = 7 * d
         val size = (w - gap * 5) / 4 / cw
         val floor = h - bottom - 12 * d
@@ -459,16 +595,14 @@ class Stage(private val shelf: Shelf, val d: Float) {
         }
         val rows = (me.hand.size + 3) / 4
         buttonsY = if (judging) bottom + 40 * d else (h - floor) + rows * (high + gap) + 30 * d
-        lineY = if (judging) pileY + ch * 0.95f + 16 * d else h - buttonsY - 42 * d
+        lineY = if (judging) pileY + ch * 0.95f + 18 * d else h - buttonsY - 42 * d
     }
 
     private fun answers(s: Show, put: (Card, Zone, Int, Float, Float, Float, Float, Float, String?) -> Unit, list: MutableList<Spot>) {
         if (s.game != Game.TASTE || s.answers.isEmpty()) return
         val need = s.need.coerceAtLeast(1)
-        val opened = s.answers.indexOfLast { a -> a.cards.any(::canSee) }
-        val judging = opened >= 0 || s.buttons.any { it.act == Do.READY } || s.answers.size == s.places.size - 1 && s.playable.isEmpty()
         val n = s.answers.size
-        if (!judging) {
+        if (!s.judging) {
             // In a heap by the prompt until everybody's done.
             s.answers.forEachIndexed { i, a -> a.cards.forEachIndexed { j, c -> put(c, Zone.ANSWER, 0, w / 2 + cw * 1.72f + jitter(c.id, 1) * 16 * d, pileY + (jitter(c.id, 2) * 110) * d + j * 6 * d, jitter(c.id, 3) * 50, 0.55f, 200f + i, null) } }
             return
@@ -486,11 +620,15 @@ class Stage(private val shelf: Shelf, val d: Float) {
             val cx = w / 2 + (i % across - (inRow - 1) / 2f) * wide
             val cy = top0 + (row + 0.5f) * tall
             val win = a.won
+            val fresh = i == lastOpened && s.answers.none { it.won }
+            val liked = i == favourite
+            val grow = if (win) 1.14f else if (liked) 1.1f else if (fresh) 1.12f else 1f
+            val open = a.cards.all(::canSee)
             a.cards.forEachIndexed { j, c ->
-                val x = cx + (j - (a.cards.size - 1) / 2f) * cw * size * 1.03f
-                put(c, Zone.ANSWER, 1, x, cy, jitter(c.id, 4) * 4, size * if (win) 1.14f else 1f, 200f + i * 2 + j + if (win) 60 else 0, s.texts[c.id])
-                sprites[c.id]?.let { it.dim = s.answers.any { o -> o.won } && !win; it.glow = win }
-                if (canSee(c)) list += Spot(-(i + 1), "Answer ${i + 1}: ${s.texts[c.id].orEmpty()}", RectF(x - cw * size / 2, cy - ch * size / 2, x + cw * size / 2, cy + ch * size / 2), s.me == s.turn && opened == n - 1 && s.answers.none { o -> o.won }, win)
+                val x = (cx + (j - (a.cards.size - 1) / 2f) * cw * size * 1.03f).coerceIn(cw * size * grow / 2 + 4 * d, w - cw * size * grow / 2 - 4 * d)
+                put(c, Zone.ANSWER, 1, x, cy, jitter(c.id, 4) * if (liked) 0f else 4f, size * grow, 200f + i * 2 + j + if (win) 60 else if (liked || fresh) 40 else 0, s.texts[c.id])
+                sprites[c.id]?.let { it.dim = s.answers.any { o -> o.won } && !win; it.glow = win || liked || !open && s.turn == s.me }
+                list += Spot(-(i + 1), if (open) "Answer ${i + 1}: ${s.texts[c.id].orEmpty()}" else "Answer ${i + 1}, face down", RectF(x - cw * size / 2, cy - ch * size / 2, x + cw * size / 2, cy + ch * size / 2), s.me == s.turn && s.answers.none { o -> o.won } && (!open || s.answers.all { o -> o.cards.all(::canSee) }), win || liked)
             }
         }
     }
@@ -507,7 +645,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
     // --- Making a fuss ---
 
     private fun mood(place: Int, mood: Mood, seconds: Float = 2.4f, jump: Float = 0f) {
-        if (place == show?.me) return
+        if (place < 0) return
         guy(place).let { it.mood = mood; it.moodFor = seconds; it.jump.v -= jump * d }
     }
 
@@ -562,13 +700,56 @@ class Stage(private val shelf: Shelf, val d: Float) {
             Fx.LIAR -> { zoom.to = 1f; if (b.whom == me) Feel.guilty() else Feel.innocent(); fx.shake(10f); fx.flash(bad, 0.3f); fx.banner("Liar!", bad, pileY + ch * 0.2f, under = "${name(b.whom)} ${if (b.whom == me) "take" else "takes"} ${b.n}", hold = 1.1f); mood(b.whom, Mood.CROSS, 3f); mood(b.who, Mood.SMUG, 3f, 300f) }
             Fx.HONEST -> { zoom.to = 1f; if (mine) Feel.guilty() else Feel.innocent(); fx.banner("Honest!", good, pileY + ch * 0.2f, under = "${name(b.who)} ${if (mine) "take" else "takes"} ${b.n}", hold = 1.1f); mood(b.whom, Mood.SMUG, 3f, 300f); mood(b.who, Mood.SCARED, 3f) }
             Fx.PASS -> { Feel.tap(); if (s.game != Game.CHEAT) fx.say(b.who, if (s.game == Game.RIOT) "Keeping it" else "Pass", 1.1f) }
-            Fx.CLEAR -> { Feel.clear(); fx.wave(pileX, pileY, style.chalk, 200f) }
+            Fx.CLEAR -> if (s.game == Game.SEVENS) { Feel.power(true); fx.pop(x, y + 40 * d, "All the way!", good, 24f) } else { Feel.clear(); fx.wave(pileX, pileY, style.chalk, 200f) }
             Fx.REVOLT -> after(0.25f) { Feel.boom(); fx.shake(16f); fx.flash(bad, 0.4f); wash = bad; washed = 1f; fx.banner("Revolution!", bad, pileY, under = if (s.revolt) "3s are high now" else "Back to normal", hold = 1.4f) }
+            Fx.ASK -> {
+                fx.say(b.who, if (b.whom == me) "Got any ${Face.many(b.n)}?" else "${name(b.whom)}, got any ${Face.many(b.n)}?", 2.1f)
+                if (b.whom == me) { Feel.arrive(); fx.shake(3f) } else Feel.tap()
+                mood(b.whom, Mood.SCARED, 1.8f); mood(b.who, Mood.SMUG, 1.8f, 160f)
+            }
+            Fx.HAND -> {
+                val (tx, ty) = at(b.whom)
+                Feel.pileOn(if (b.whom == me || mine) b.n * 3 else 2)
+                fx.say(b.who, listOf("Ugh. Here", "Take them", "How did you know?", "Fine").random(), 1.6f)
+                after(0.35f) { fx.pop(tx, ty - 20 * d, "+${b.n}", if (b.whom == me) good else style.chalk, 32f) }
+                mood(b.who, Mood.CROSS); mood(b.whom, Mood.HAPPY, 2.4f, 300f)
+            }
+            Fx.FISH -> {
+                fx.say(b.who, "Go fish!", 1.9f); if (b.whom == me) Feel.nope() else Feel.tap()
+                after(0.5f) { Feel.splash(); fx.burst(Bit.DOT, 26, deckX, pileY - 10 * d, WATER, 230f, 0.8f, 4f, 230f, 1_000f); fx.wave(deckX, pileY, WATER[0], 170f, 0.7f, 5f) }
+                mood(b.who, Mood.SMUG, 2f, 220f); mood(b.whom, Mood.SCARED, 1.6f)
+            }
+            Fx.WISH -> { Feel.innocent(); fx.banner("Fished it!", good, pileY, under = "${name(b.who)} drew ${Face.plural(b.n, 1)}, and ${if (mine) "go" else "goes"} again", hold = 1.1f); mood(b.who, Mood.HAPPY, 3f, 380f) }
+            Fx.BOOK -> {
+                Feel.innocent(); fx.confetti(x, y, if (mine) 60 else 30)
+                fx.pop(x, y - 40 * d, "All the ${Face.many(b.n)}!", good, 28f); mood(b.who, Mood.HAPPY, 3f, 340f)
+            }
+            Fx.PAIR -> if (b.n == 0) { Feel.shuffle(); fx.banner("Pairs out!", good, pileY) } else { Feel.power(true); fx.pop(pileX, pileY - ch * 0.35f, "Pair of ${Face.many(b.n)}", if (mine) good else style.chalk, 24f); mood(b.who, Mood.HAPPY, 1.8f, 180f) }
+            Fx.DREW -> { Feel.fling(); if (b.whom == me) fx.pop(w / 2, h - bottom - ch * 1.3f, "Taken", style.chalk, 22f); mood(b.whom, Mood.SMUG, 1.2f); mood(b.who, Mood.CALM, 1.4f, 120f) }
+            Fx.MOVE -> { Feel.clear(); for (o in others) guy(o).squash.v += 4f }
+            Fx.SPOON -> {
+                spoonAt = SystemClock.uptimeMillis()
+                Feel.slam(); Feel.spoon(); fx.flash(Color.WHITE, 0.45f); fx.shake(16f); fx.wave(w / 2, pileY, good, 420f, 0.6f, 18f)
+                fx.banner("Spoons!", if (mine) good else bad, pileY + ch * 0.95f, under = if (mine) "You started it" else "${name(b.who)} started it. GRAB ONE", hold = 1f)
+                for (o in others) mood(o, if (o == b.who) Mood.SMUG else Mood.SCARED, 2.4f, 340f)
+            }
+            Fx.GRABBED -> {
+                Feel.spoon(); fx.pop(x, if (mine) lineY - 40 * d else y + 46 * d, "%.2f s".format(b.n / 1000f), if (mine) good else style.chalk, 22f)
+                if (mine) fx.confetti(w / 2, pileY, 40)
+                mood(b.who, Mood.HAPPY, 2.4f, 260f)
+            }
+            Fx.SLOWEST -> {
+                Feel.hit(if (mine) 5 else 2); if (mine) { Feel.guilty(); fx.shake(14f) }
+                fx.banner(if (falseAlarm) "False alarm!" else if (mine) "Too slow!" else "${name(b.who)}!", bad, pileY + ch * 0.95f,
+                    under = (if (mine) "You " else if (falseAlarm) "${name(b.who)} " else "Too slow, and ") + (if (b.n == 0) (if (mine) "are out" else if (falseAlarm) "is out" else "out") else (if (mine) "lose" else if (falseAlarm) "loses" else "loses") + " a life"), hold = 1.6f)
+                falseAlarm = false
+                mood(b.who, Mood.CROSS, 3f)
+            }
             Fx.ROUND -> if (s.game == Game.PRESIDENT) {
                 Feel.innocent()
                 fx.banner(if (mine) "President!" else if (b.whom == me) "Scum!" else "Round ${b.n} over", if (b.whom == me) bad else good, pileY, under = "${name(b.who)} ${if (mine) "are" else "is"} President. ${name(b.whom)} ${if (b.whom == me) "are" else "is"} Scum", hold = 1.9f)
                 if (mine) fx.confetti(w / 2, h * 0.55f)
-            } else { Feel.shuffle(); art.forgetWords() }
+            } else { Feel.shuffle(); art.forgetWords(); if (s.game == Game.TASTE && !mine) after(0.5f) { fx.say(b.who, "Order! Order!", 1.8f); mood(b.who, Mood.SMUG, 3f, 300f) } }
             Fx.TRIBUTE -> { val (tx, ty) = at(b.whom); Feel.deal(); fx.pop(tx, ty, "+${b.n}", style.chalk, 24f) }
             Fx.FLIP -> Feel.deal()
             Fx.SNAP -> {
@@ -578,7 +759,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
                 if (mine) fx.confetti(w / 2, pileY, 60)
                 mood(b.who, Mood.SMUG, 2.6f, 340f)
             }
-            Fx.OOPS -> { if (mine) { Feel.nope(); fx.shake(6f) }; fx.pop(x, y, if (b.n > 0) "Nope! −${b.n}" else "Nope!", bad, 28f); mood(b.who, Mood.SILLY) }
+            Fx.OOPS -> { if (s.game == Game.SPOONS) falseAlarm = true; if (mine) { Feel.nope(); fx.shake(6f) }; fx.pop(x, y, if (b.n > 0) "Nope! −${b.n}" else "Nope!", bad, 28f); mood(b.who, Mood.SILLY) }
             Fx.SHUFFLE -> { Feel.shuffle(); if (s.game == Game.RIOT || s.game == Game.FUSE) fx.pop(deckX, pileY, "Shuffled", style.chalk, 18f) }
             Fx.SINGE -> {
                 fx.burst(Bit.SPARK, 14 + b.n * 7, bombX.at, bombY.at - 34 * d, FIRE, 330f, 0.6f, 2.6f, 60f, 500f)
@@ -616,7 +797,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
                 mood(b.whom, Mood.SMUG, 4f, 360f)
             }
             Fx.READY -> { Feel.tap(); mood(b.who, Mood.HAPPY, 1.4f, 140f) }
-            Fx.OUT -> if (s.game != Game.FUSE) {
+            Fx.OUT -> if (s.game == Game.SPOONS) { if (!mine) { fx.say(b.who, "I’m out", 2f); mood(b.who, Mood.CROSS, 4f) } } else if (s.game != Game.FUSE) {
                 if (!mine) { fx.say(b.who, if (b.n == 1) "I’m out!" else "Phew", 2f); fx.confetti(x, y, 24) } else { fx.confetti(w / 2, h * 0.7f, 70); if (!s.over) { Feel.win(); fx.banner("You’re out!", good, pileY, under = if (b.n == 1) "First!" else null, hold = 1.3f) } }
                 mood(b.who, Mood.HAPPY, 4f, 380f)
             }
@@ -635,6 +816,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
             after(0.7f) { fx.confetti(w * 0.5f, h * 0.35f, 120) }
             if (style.look == Look.CLASSIC && full && !still) startCascade()
         } else if (lost) Feel.lose() else Feel.innocent()
+        if (s.game == Game.MAID) fx.banner(if (lost) "Old maid!" else "Old maid:", if (lost) style.bad else style.chalk, h * 0.42f, under = if (lost) null else name(b.whom), hold = 1.8f)
         if (s.game == Game.SHITHEAD) fx.banner(if (lost) "Shithead!" else "Shithead:", if (lost) style.bad else style.chalk, h * 0.42f, under = if (lost) null else name(b.whom), hold = 1.8f)
         for (o in others) mood(o, if (o == b.who) Mood.HAPPY else if (o == b.whom) Mood.CROSS else Mood.CALM, 9f, if (o == b.who) 420f else 0f)
     }
@@ -749,6 +931,14 @@ class Stage(private val shelf: Shelf, val d: Float) {
                 if (tickAt <= 0) { tickAt = BEATS[s.heat.coerceIn(0, 4)]; throb = 1f; Feel.fuse(s.heat) }
             }
         }
+        for (sp in spoons) { sp.x.step(dt, 170f, 0.6f); sp.y.step(dt, 170f, 0.6f); sp.turn.step(dt, 120f, 0.5f); sp.size.step(dt, 200f, 0.5f) }
+        if (gavel >= 0) { gavel += dt; if (gavel > 2.1f) gavel = -1f }
+        val court = s != null && s.game == Game.TASTE && s.turn == s.me && s.me >= 0 && !s.over && s.answers.none { it.won }
+        gold += ((if (court) 1f else 0f) - gold) * min(1f, dt * 7)
+        for (cry in cries) { cry.age += dt; val slow = 1 - cry.age / cry.life; cry.x += (cry.vx * slow + sin(cry.age * 5 + cry.seed) * 26 * d) * dt; cry.y += cry.vy * dt * (0.4f + 0.6f * slow) }
+        cries.removeAll { it.age > it.life }
+        // The host ignores a finger that's moving too fast to follow, so this says where it stopped.
+        if (s != null && picking(s) && time - pointedAt > 0.16f) picked.singleOrNull()?.takeIf { it in s.playable && it != s.pointing }?.let { pointedAt = time; onAct(Act(Do.POINT, listOf(it))) }
         stepCascade(dt)
         fx.step(dt)
     }
@@ -765,7 +955,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
         fx.land(sp.x.to, sp.y.to + ch * 0.4f, hard, color)
         if (hard && from) fx.shake(3f)
         // Everything underneath gets a jolt.
-        for (o in sprites.values) if (o !== sp && o.zone == Zone.PILE) { o.turn.v += (Random.nextFloat() - 0.5f) * 70; o.y.v += 16 * d }
+        for (o in sprites.values) if (o !== sp && o.zone == Zone.PILE && (s.game != Game.SEVENS || o.face.suit == sp.face.suit)) { o.turn.v += (Random.nextFloat() - 0.5f) * 70; o.y.v += 16 * d }
     }
 
     /** How long it's been since the top card could be seen, for Snap. */
@@ -796,7 +986,8 @@ class Stage(private val shelf: Shelf, val d: Float) {
         if (s.me < 0) return 0
         var best = 0; var bestZ = -1f; var bestMiss = 26 * d
         for (sp in sprites.values) {
-            if (sp.owner != s.me || sp.burning >= 0 || sp.leaving) continue
+            val theirs = picking(s) && sp.owner == s.target && sp.zone == Zone.HAND
+            if (sp.owner != s.me && !theirs || sp.burning >= 0 || sp.leaving) continue
             if (sp.zone != Zone.HAND && (sp.id !in s.playable || sp.zone != Zone.UP && sp.zone != Zone.DOWN)) continue
             // Turned to line up with the card, however it's lying.
             val a = Math.toRadians(-sp.restTurn.toDouble())
@@ -809,17 +1000,38 @@ class Stage(private val shelf: Shelf, val d: Float) {
         return best
     }
 
+    private var took = false
+    private var tookFrom = 0
+
+    /** Where everybody else is sitting, for the tests. */
+    fun seatsAt() = others.map { guy(it).x to guy(it).y }
+
+    private fun seatAt(x: Float, y: Float): Int? = others.firstOrNull { val g = guy(it); hypot(x - g.x, y - g.y) < g.r + 16 * d || abs(x - g.x) < g.r * 1.5f && y > g.y && y < g.y + g.r + 52 * d }
+    /** Whether the card that's picked needs somebody to be chosen. */
+    private fun wants(s: Show) = picked.isNotEmpty() && picked.any { s.asks[it] == Ask.PLAYER }
+    private fun can(s: Show, place: Int) = s.places[place].let { it.mark != Mark.OUT && (s.game != Game.FISH || it.hand.isNotEmpty()) }
+    private fun give(place: Int) {
+        val s = show ?: return
+        if (can(s, place)) send(Act(s.play, picked, place)) else { Feel.nope(); aim() }
+    }
+
     /** Says whether the finger landed on something of yours. */
     fun down(x: Float, y: Float): Boolean {
         val id = under(x, y)
         if (id == 0) return false
+        took = id in picked; tookFrom = id
         downX = x; downY = y
         lastX = x; lastY = y
         hover = id
         Feel.lift()
+        point()
         aim()
         return true
     }
+
+    /** Lets everybody see which card you're thinking about. */
+    private fun point() { val s = show ?: return; if (picking(s) && hover in s.playable) { picked = listOf(hover); pointedAt = time; onAct(Act(Do.POINT, listOf(hover))) } }
+    private var pointedAt = 0f
 
     fun move(x: Float, y: Float) {
         if (held != 0) {
@@ -828,8 +1040,10 @@ class Stage(private val shelf: Shelf, val d: Float) {
         }
         if (hover == 0) return
         val s = show ?: return
-        val up = downY - y
-        if (up > 44 * d && up > abs(x - downX) && s.together != Together.SWAP) {
+        // Someone else's card is pulled towards you, and your own are pushed away.
+        val theirs = picking(s) && hover in s.playable
+        val up = if (theirs) y - downY else downY - y
+        if (up > 44 * d && up > abs(x - downX) && s.together != Together.SWAP && s.game != Game.SPOONS) {
             if (hover in s.playable) {
                 pickedBefore = picked
                 held = hover
@@ -842,13 +1056,13 @@ class Stage(private val shelf: Shelf, val d: Float) {
         // Running a finger along your hand, card by card. No thumb is ever quite still, so a wobble doesn't count.
         if (hypot(x - lastX, y - lastY) < 9 * d) return
         val next = under(x, y)
-        if (next != 0 && next != hover) { hover = next; Feel.riffle(); lastX = x; lastY = y; if (y > downY) downY = y; downX = x; aim() }
+        if (next != 0 && next != hover) { hover = next; Feel.riffle(); lastX = x; lastY = y; if (theirs) { if (y < downY) downY = y } else if (y > downY) downY = y; downX = x; point(); aim() }
     }
 
     private fun drag(x: Float, y: Float) {
         val all = picked.mapNotNull { sprites[it] }
         val lead = sprites[held] ?: return
-        lead.x.to = x; lead.y.to = y - ch * 0.35f; lead.z = 900f
+        lead.x.to = x; lead.y.to = y - ch * if (show?.let(::picking) == true) 0.1f else 0.35f; lead.z = 900f
         lead.turn.to = (lead.x.v / (90 * d)).coerceIn(-16f, 16f)
         all.filter { it !== lead }.forEachIndexed { i, sp -> sp.x.to = x + (i + 1) * cw * 0.26f; sp.y.to = y - ch * 0.33f; sp.turn.to = 7f * (i + 1); sp.z = 899f - i }
     }
@@ -858,10 +1072,18 @@ class Stage(private val shelf: Shelf, val d: Float) {
         held = 0; hover = 0
         if (was != 0) {
             // Not far enough to mean it, so everything goes back the way it was.
-            if (y < downY - 80 * d) play() else { picked = pickedBefore; aim() }
+            val s = show
+            val meant = if (s != null && picking(s)) y > downY + 80 * d else y < downY - 80 * d
+            // Dropping it right on someone says who it's for as well.
+            val whom = if (s != null && ready && wants(s)) seatAt(x, y) else null
+            if (whom != null) give(whom) else if (meant) play() else { picked = pickedBefore; aim() }
             return
         }
-        if (on != 0) { tap(on); return }
+        if (on != 0) {
+            val s = show
+            // A quick tap on a card that was already up takes it, and anything else only points.
+            if (s != null && picking(s) && on in s.playable) { if (took && on == tookFrom && hypot(x - downX, y - downY) < 14 * d) play() else aim() } else tap(on)
+        }
     }
 
     fun cancel() { held = 0; hover = 0; aim() }
@@ -869,11 +1091,13 @@ class Stage(private val shelf: Shelf, val d: Float) {
     /** A tap that wasn't on your own cards. */
     fun poke(x: Float, y: Float) {
         val s = show ?: return
-        val seat = others.map(::guy).firstOrNull { hypot(x - it.x, y - it.y) < it.r + 16 * d }
+        val seat = seatAt(x, y)
         val button = s.buttons.firstOrNull { it.act == Do.DRAW }
         when {
-            s.game == Game.TASTE && s.me == s.turn && s.answers.isNotEmpty() -> spots.firstOrNull { it.id < 0 && it.playable && it.box.contains(x, y) }?.let { Feel.shout(); onAct(Act(Do.PICK, choice = -it.id - 1)) }
-            seat != null -> { Feel.tap(); onSeat(seat.place) }
+s.judging && s.me == s.turn && y > pileY + ch * 0.95f -> spots.filter { it.id < 0 }.minByOrNull { sp -> hypot((abs(x - sp.box.centerX()) - sp.box.width() / 2).coerceAtLeast(0f), (abs(y - sp.box.centerY()) - sp.box.height() / 2).coerceAtLeast(0f)) }
+                ?.takeIf { x > it.box.left - 22 * d && x < it.box.right + 22 * d && y > it.box.top - 22 * d && y < it.box.bottom + 22 * d }?.let { tap(it.id) }
+            seat != null && ready && wants(s) -> give(seat)
+            seat != null -> { Feel.tap(); onSeat(seat) }
             button != null && abs(x - deckX) < cw * 0.7f && abs(y - pileY) < ch * 0.7f -> { Feel.tap(); onAct(Act(Do.DRAW)) }
             picked.isNotEmpty() && abs(x - pileX) < cw && abs(y - pileY) < ch -> play()
         }
@@ -882,7 +1106,9 @@ class Stage(private val shelf: Shelf, val d: Float) {
     /** Picks a card, or puts it back. This is also what a screen reader does. */
     fun tap(id: Int) {
         val s = show ?: return
-        if (id < 0) { onAct(Act(Do.PICK, choice = -id - 1)); return }
+        if (id < 0) return judge(s, -id - 1)
+        if (picking(s) && id in s.playable) { if (id in picked) play() else { hover = id; point(); hover = 0; aim() }; return }
+        if (s.game == Game.SPOONS && id in s.playable) { Feel.lift(); onAct(Act(Do.PLAY, listOf(id))); aim(); return }
         if (id !in s.playable) {
             if (s.turn == s.me || s.together == Together.SWAP) sprites[id]?.let { it.x.v += 900 * d; Feel.nope() } else Feel.tap()
             aim()
@@ -895,6 +1121,31 @@ class Stage(private val shelf: Shelf, val d: Float) {
             if (picked.count { it in hand } == 1) { onAct(Act(Do.SWAP, picked)); picked = emptyList(); Feel.toggle(true) } else picked = listOf(id)
         }
         aim()
+    }
+
+    /** Turns an answer over, or says that it's the one you like, or that it's the winner. */
+    private fun judge(s: Show, i: Int) {
+        val answer = s.answers.getOrNull(i) ?: return
+        if (s.me != s.turn || s.answers.any { it.won }) return
+        when {
+            answer.cards.any { !canSee(it) } -> { Feel.fling(); onAct(Act(Do.READY, choice = i)) }
+            s.answers.any { a -> a.cards.any { !canSee(it) } } -> { Feel.tap(); lastOpened = i; aim() }
+            i == favourite -> crown()
+            else -> { Feel.lift(); lastOpened = -1; favourite = i; aim() }
+        }
+    }
+
+    /** Your favourite wins. */
+    fun crown() { if (favourite >= 0) { Feel.gavel(); fx.shake(8f); onAct(Act(Do.PICK, choice = favourite)); favourite = -1 } }
+
+    /** Takes a spoon, or tries to. What counts is how long it took from when this phone said so. */
+    fun grab() {
+        val s = show ?: return
+        val open = s.round % 2 == 1
+        if (grabbed && open) return
+        grabbed = open
+        Feel.slam(); fx.wave(w / 2, pileY, style.accent, 260f, 0.4f)
+        onAct(Act(Do.GRAB, choice = if (open) (SystemClock.uptimeMillis() - spoonAt).toInt().coerceIn(100, 9_000) else -1))
     }
 
     private fun pick(id: Int) {
@@ -933,7 +1184,9 @@ class Stage(private val shelf: Shelf, val d: Float) {
         onAct(act)
         val s = show ?: return
         // If the host is another phone, its answer is still on the way.
-        if (view?.hosting == false && s.game != Game.TASTE) act.cards.forEachIndexed { i, id -> sprites[id]?.let { it.x.to = pileX + i * cw * 0.2f; it.y.to = pileY; it.turn.to = 0f; it.z = 800f + i } }
+        val away = view?.hosting == false && s.game != Game.TASTE && s.game != Game.FISH && s.game != Game.MAID
+        if (away && s.game == Game.SEVENS) act.cards.firstOrNull()?.let { sprites[it] }?.let { sp -> val (sx, sy) = slot(s, sp.face); sp.x.to = sx; sp.y.to = sy; sp.turn.to = 0f; sp.z = 800f }
+        else if (away) act.cards.forEachIndexed { i, id -> sprites[id]?.let { it.x.to = pileX + i * cw * 0.2f; it.y.to = pileY; it.turn.to = 0f; it.z = 800f + i } }
         after(1.2f) { aim() }
     }
 
@@ -950,6 +1203,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
         if (abs(zoom.at - 1) > 0.001f) c.scale(zoom.at, zoom.at, pileX, pileY)
         underPile(c, s)
         decks(c, s)
+        for (sp in spoons) if (sp.owner < 0) Props.spoon(c, style, sp.x.at, sp.y.at, 92 * d * sp.size.at, sp.turn.at)
         order.clear(); order.addAll(sprites.values)
         order.sortBy { it.z + if (it.flying && it.zone != Zone.HAND) 500f else if (it.flying) 250f else 0f }
         var seatsDone = false
@@ -959,15 +1213,20 @@ class Stage(private val shelf: Shelf, val d: Float) {
         }
         if (!seatsDone) people(c, s)
         if (s.game == Game.FUSE) bomb(c, s)
+        for (sp in spoons) if (sp.owner >= 0) Props.spoon(c, style, sp.x.at, sp.y.at, 92 * d * sp.size.at, sp.turn.at)
+        me(c, s)
         cascade?.let { box.set(0f, 0f, w, h); p.reset(); p.isFilterBitmap = true; c.drawBitmap(it, null, box, p) }
         fx.drawWaves(c); fx.drawSpecks(c)
         for (f in flyers) thrown(c, f)
         for ((place, bubble) in fx.bubbles) {
-            if (place == s.me || place < 0) fx.drawBubble(c, bubble, w / 2, lineY - 26 * d, false, w)
+            if (place == s.me || place < 0) fx.drawBubble(c, bubble, myX, lineY - 26 * d, false, w)
             else guy(place).let { fx.drawBubble(c, bubble, it.x, it.y + it.r + 4 * d, true, w) }
         }
         fx.drawWords(c, w, h)
+        if (gavel >= 0) bang(c)
+        cries(c)
         c.restore()
+        if (gold > 0.02f) court(c)
         for (sp in splats) splat(c, sp)
     }
 
@@ -981,12 +1240,129 @@ class Stage(private val shelf: Shelf, val d: Float) {
         }
     }
 
-    private fun guyColor(place: Int): Int = view?.seats?.indexOfFirst { it.place == place }?.takeIf { it >= 0 }?.let { style.seats[it % 8] } ?: style.seats[0]
+    private fun guise(place: Int): Guise = view?.seat(place)?.guise ?: Guise()
+    private fun guyColor(place: Int): Int = style.seats[guise(place).colour.mod(style.seats.size)]
+
+    // --- Making a scene ---
+
+    /** [key] is whoever's doing it, and [n] is how many times. */
+    fun cheer(key: String, what: Int, n: Int) {
+        val emote = EMOTES.getOrNull(what) ?: return
+        val mine = key == view?.you
+        if (show == null || !mine && !hearOthers) return
+        val place = view?.seats?.firstOrNull { it.key == key }?.place ?: -1
+        val (x, y) = when { mine -> myX to lineY - 18 * d; place >= 0 && place != show?.me -> guy(place).run { this.x to this.y }; else -> w - 24 * d to h * 0.6f }
+        val fuss = fusses.getOrPut(key) { Fuss() }
+        if (fuss.what != what || time - fuss.at > 1.3f) fuss.n = 0
+        fuss.what = what; fuss.at = time
+        var big = false
+        repeat(n.coerceIn(1, 12)) {
+            fuss.n++
+            if (fuss.n % 10 == 0) { big = true; mega(emote, fuss.n, x, y) } else cry(emote, x, y, mine || place < 0, fuss.n)
+        }
+        Feel.cheer(emote.noise, mine, big)
+        if (place >= 0) guy(place).let { it.squash.v += 3f; it.mood = Mood.SILLY; it.moodFor = 1.2f }
+    }
+
+    private fun cry(e: Emote, x: Float, y: Float, up: Boolean, n: Int) {
+        if (cries.size > if (full) 90 else 24) cries.removeAt(0)
+        val grow = 1 + min(n, 30) * 0.035f
+        // From the top they float down, and from the bottom they go up.
+        cries += Cry(
+            e, x + (Random.nextFloat() - 0.5f) * 20 * d, y, (if (up) 20 + Random.nextFloat() * 190 else (Random.nextFloat() - 0.5f) * 170) * d, (if (up) -1 else 1) * (150 + Random.nextFloat() * 190) * d,
+            (if (e.word) 21f else 36f) * grow * (0.85f + Random.nextFloat() * 0.35f), (Random.nextFloat() - 0.5f) * 34, 1.7f + Random.nextFloat() * 0.7f,
+        )
+        when (e.what) {
+            "💨" -> fx.burst(Bit.SMOKE, 3, x, y, intArrayOf(fade(Color.parseColor("#8DB33A"), 0.45f)), 120f, 1.2f, 14f, if (up) 60f else -60f, -40f, 24f)
+            "🔥" -> fx.burst(Bit.EMBER, 7, x, y, FIRE, 220f, 0.8f, 3f, if (up) 160f else -60f, -120f, 20f)
+            "🤮" -> fx.burst(Bit.DOT, 9, x, y, intArrayOf(Color.parseColor("#8BC34A"), Color.parseColor("#C5E17A")), 240f, 0.8f, 4f, if (up) 180f else 0f, 900f)
+            "😭" -> fx.burst(Bit.DOT, 6, x, y, WATER, 220f, 0.8f, 3f, if (up) 160f else 0f, 900f)
+            "❤️" -> fx.burst(Bit.SHAPE, 3, x, y, intArrayOf(Color.parseColor("#FF3B6B"), Color.parseColor("#FF9DB5")), 190f, 0.9f, 8f, if (up) 140f else 0f, 200f, paths = listOf(Shapes.heart))
+        }
+    }
+
+    /** Every tenth one in a row is enormous. */
+    private fun mega(e: Emote, n: Int, x: Float, y: Float) {
+        cries += Cry(e, w * (0.3f + 0.4f * Random.nextFloat()), h * (0.36f + 0.16f * Random.nextFloat()), 0f, -26 * d, if (e.word) 58f else 170f, (Random.nextFloat() - 0.5f) * 30, 1.5f)
+        fx.pop(x, y + if (y > h / 2) -46 * d else 50 * d, "×$n", style.good, 30f)
+        fx.shake(7f + min(n, 60) * 0.12f)
+        fx.wave(w / 2, h * 0.45f, style.accent, 300f, 0.5f, 10f)
+    }
+
+    private fun cries(c: Canvas) {
+        for (cry in cries) {
+            val t = cry.age / cry.life
+            val into = min(1f, cry.age / 0.16f)
+            val size = cry.size * (0.3f + 0.7f * into + 0.25f * sin(into * PI.toFloat())) * if (cry.size > 100) 1 + 0.05f * sin(cry.age * 30) else 1f
+            val a = ((1 - t) * 3).coerceAtMost(1f)
+            if (cry.emote.word) { c.save(); c.translate(cry.x.coerceIn(60 * d, w - 60 * d), cry.y); c.rotate(cry.turn * 0.5f); fx.shout(c, cry.emote.what, size * d, a, w * 0.9f); c.restore() }
+            else emoji(c, cry.emote.what, cry.x, cry.y, size, cry.turn + sin(cry.age * 6 + cry.seed) * 12, a)
+        }
+    }
+
+    // --- The judge ---
+
+    private fun bang(c: Canvas) {
+        // Up, down, up, down, and then out of the way.
+        val swing = when { gavel < 0.34f -> 62f * sin(gavel / 0.34f * PI.toFloat() / 1.35f).coerceAtLeast(0f) * (1 - (gavel / 0.34f).let { it * it * it * it }); gavel < 0.62f -> 46f * sin((gavel - 0.34f) / 0.28f * PI.toFloat()); else -> 0f }
+        val a = min(1f, gavel * 7) * ((2.1f - gavel) * 2.4f).coerceIn(0f, 1f)
+        Props.gavel(c, w * 0.4f, h * 0.53f, 118 * d, swing - 8, a)
+    }
+
+    /** A gold frame round everything, for as long as the decision's yours. */
+    private fun court(c: Canvas) {
+        pen.reset(); pen.isAntiAlias = true; pen.style = Paint.Style.STROKE
+        val r = 30 * d
+        val shine = android.graphics.SweepGradient(w / 2, h / 2, intArrayOf(GOLD[1], GOLD[0], Color.parseColor("#FFF6CF"), GOLD[0], GOLD[1], GOLD[0], GOLD[1]), floatArrayOf(0f, 0.1f, 0.16f, 0.24f, 0.5f, 0.72f, 1f))
+        shine.setLocalMatrix(Matrix().apply { setRotate(if (full) time * 70 % 360 else 40f, w / 2, h / 2) })
+        pen.strokeWidth = 26 * d; pen.color = fade(GOLD[0], 0.16f * gold * (0.8f + 0.2f * sin(time * 3))); c.drawRoundRect(0f, 0f, w, h, r, r, pen)
+        pen.shader = shine; pen.alpha = (255 * gold).toInt(); pen.strokeWidth = 7 * d
+        c.drawRoundRect(3 * d, 3 * d, w - 3 * d, h - 3 * d, r, r, pen); pen.shader = null
+    }
+
+    /** You, next to the words above your cards. While you're waiting to judge, you get to be enormous. */
+    private fun me(c: Canvas, s: Show) {
+        if (s.over) return
+        val guise = view?.seats?.firstOrNull { it.key == view?.you }?.guise ?: return
+        val g = if (s.me >= 0) guy(s.me) else null
+        val mood = g?.mood ?: Mood.HAPPY
+        val judge = s.game == Game.TASTE && s.turn == s.me && s.me >= 0
+        val q = ((g?.squash?.at ?: 0f) * 0.09f).coerceIn(-0.3f, 0.3f)
+        if (judge && !s.judging) {
+            val y = (lineY + h - bottom) / 2 + 26 * d; val r = min(62 * d, w * 0.17f)
+            pen.reset(); pen.isAntiAlias = true; pen.shader = RadialGradient(w / 2, y, r * 2.3f, intArrayOf(fade(GOLD[0], 0.5f), 0), floatArrayOf(0.3f, 1f), Shader.TileMode.CLAMP); c.drawCircle(w / 2, y, r * 2.3f, pen); pen.shader = null
+            c.save(); c.translate(w / 2, y + sin(time * 2) * 3 * d); c.scale(1 + q, 1 - q)
+            Folk.draw(c, style, guise, r, if (mood == Mood.CALM) Mood.SMUG else mood, (g?.blink ?: 1f) < 0, sin(time * 0.9f), -0.4f, time, wig = true); c.restore()
+            return
+        }
+        c.save(); c.translate(myX, lineY + (g?.jump?.at ?: 0f) * 0.4f); c.scale(1 + q, 1 - q)
+        Folk.draw(c, style, guise, 14 * d, mood, (g?.blink ?: 1f) < 0, 0.6f, -0.6f, time, wig = judge); c.restore()
+        if (s.game == Game.FUSE || s.game == Game.SPOONS) hearts(c, s.mine?.score ?: 0, myX, lineY + 24 * d)
+    }
+
+    private fun hearts(c: Canvas, n: Int, x: Float, y: Float) {
+        for (i in 0 until n) { pen.reset(); pen.isAntiAlias = true; pen.color = style.bad; c.save(); c.translate(x + (i - (n - 1) / 2f) * 13 * d, y); c.scale(11 * d, 11 * d); c.drawPath(Shapes.heart, pen); c.restore() }
+    }
 
     /** What's under the pile: the colour to match, and which way play is going. */
     private fun underPile(c: Canvas, s: Show) {
         if (s.over) return
         val going = s.game == Game.SHITHEAD || s.game == Game.RIOT || s.game == Game.FUSE
+        if (pond) for (k in 0..2) {
+            // Ripples.
+            val a = (time * 0.22f + k / 3f) % 1f
+            pen.reset(); pen.isAntiAlias = true; pen.style = Paint.Style.STROKE; pen.strokeWidth = 2.4f * d; pen.color = fade(if (style.pale) style.suits[3] else WATER[1], 0.55f * (1 - a) * min(1f, a * 5))
+            c.drawOval(w / 2 - cw * (0.7f + 1.5f * a), pileY + ch * 0.1f - ch * (0.45f + 0.75f * a), w / 2 + cw * (0.7f + 1.5f * a), pileY + ch * 0.1f + ch * (0.45f + 0.75f * a), pen)
+        }
+        if (s.game == Game.SEVENS) {
+            val z = sevenSize(s)
+            for (suit in app.ludus.core.Suit.entries) if (s.pile.none { it.face.suit == suit }) {
+                val (x, y) = slot(s, Face.plain(7, suit))
+                pen.reset(); pen.isAntiAlias = true; pen.style = Paint.Style.STROKE; pen.strokeWidth = 2 * d; pen.color = fade(style.chalk, 0.4f)
+                box.set(x - cw * z / 2, y - ch * z / 2, x + cw * z / 2, y + ch * z / 2); c.drawRoundRect(box, cw * 0.08f, cw * 0.08f, pen)
+                pen.style = Paint.Style.FILL; c.save(); c.translate(x, y); c.scale(cw * z * 0.4f, cw * z * 0.4f); c.drawPath(Shapes.suit(suit), pen); c.restore()
+            }
+        }
         if (s.colour in 0..3) {
             pen.reset(); pen.isAntiAlias = true
             val r = cw * 1.9f
@@ -1008,7 +1384,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
                 c.save(); c.translate(tx, ty); c.rotate(way); c.drawLine(-8 * d, -7 * d, 0f, 0f, pen); c.drawLine(-8 * d, 7 * d, 0f, 0f, pen); c.restore()
             }
         }
-        if (s.pile.isEmpty() && s.game != Game.TASTE) {
+        if (s.pile.isEmpty() && s.game != Game.TASTE && s.game != Game.FISH && s.game != Game.SEVENS && s.game != Game.SPOONS && s.game != Game.MAID) {
             pen.reset(); pen.isAntiAlias = true; pen.style = Paint.Style.STROKE; pen.strokeWidth = 2 * d; pen.color = fade(style.chalk, 0.3f)
             val k = if (s.game == Game.SNAP) 1.75f else 1.1f
             box.set(pileX - cw * k / 2, pileY - ch * k / 2, pileX + cw * k / 2, pileY + ch * k / 2)
@@ -1113,40 +1489,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
         val dx = lx - sp.x.at; val dy = ly - sp.y.at
         val far = hypot(dx, dy).coerceAtLeast(1f)
         val blink = (time * 0.7f + sp.seed * 9) % 3.1f < 0.09f
-        face(c, (e.x - 0.5f) * cw, (e.y - CardArt.TALL / 2) * cw, e.gap * cw, e.size * cw, mood, blink, dx / far, dy / far, e.ink)
-    }
-
-    private fun face(c: Canvas, x: Float, y: Float, gap: Float, r: Float, mood: Mood, blink: Boolean, gx: Float, gy: Float, ink: Int) {
-        pen.reset(); pen.isAntiAlias = true; pen.strokeCap = Paint.Cap.ROUND
-        val wide = if (mood == Mood.SCARED) 1.22f else 1f
-        for (side in listOf(-1f, 1f)) {
-            val ex = x + side * gap
-            if (blink || mood == Mood.SLEEPY && !blink) {
-                pen.style = Paint.Style.STROKE; pen.strokeWidth = r * 0.34f; pen.color = ink
-                c.drawArc(ex - r * 0.8f, y - r * 0.6f, ex + r * 0.8f, y + r * 0.6f, 15f, 150f, false, pen)
-                continue
-            }
-            pen.style = Paint.Style.FILL; pen.color = Color.WHITE; c.drawCircle(ex, y, r * wide, pen)
-            pen.style = Paint.Style.STROKE; pen.strokeWidth = r * 0.16f; pen.color = ink; c.drawCircle(ex, y, r * wide, pen)
-            pen.style = Paint.Style.FILL
-            val silly = if (mood == Mood.SILLY) side else 0f
-            c.drawCircle(ex + (gx * 0.36f - silly * 0.25f) * r, y + (gy * 0.36f + silly * 0.2f) * r, r * if (mood == Mood.SCARED) 0.34f else 0.52f, pen)
-            pen.color = Color.WHITE; c.drawCircle(ex + (gx * 0.36f - silly * 0.25f - 0.17f) * r, y + (gy * 0.36f + silly * 0.2f - 0.19f) * r, r * 0.15f, pen)
-            pen.color = ink; pen.style = Paint.Style.STROKE; pen.strokeWidth = r * 0.3f
-            if (mood == Mood.CROSS) c.drawLine(ex - side * r * 0.9f, y - r * 0.75f, ex + side * r * 0.9f, y - r * 1.35f, pen)
-            if (mood == Mood.SMUG && side > 0) c.drawLine(ex - r * 0.8f, y - r * 1.5f, ex + r * 0.9f, y - r * 1.7f, pen)
-        }
-        pen.style = Paint.Style.STROKE; pen.strokeWidth = r * 0.3f; pen.color = ink
-        val my = y + r * 1.75f
-        when (mood) {
-            Mood.HAPPY -> { pen.style = Paint.Style.FILL; c.drawArc(x - r * 0.95f, my - r * 0.9f, x + r * 0.95f, my + r * 0.9f, 0f, 180f, true, pen); pen.color = Color.parseColor("#FF6B81"); c.drawArc(x - r * 0.5f, my + r * 0.25f, x + r * 0.5f, my + r * 0.95f, 0f, 180f, true, pen) }
-            Mood.CALM -> c.drawArc(x - r * 0.6f, my - r * 0.5f, x + r * 0.6f, my + r * 0.35f, 20f, 140f, false, pen)
-            Mood.SMUG -> c.drawArc(x - r * 0.4f, my - r * 0.6f, x + r * 1.1f, my + r * 0.4f, 25f, 120f, false, pen)
-            Mood.CROSS -> c.drawArc(x - r * 0.7f, my, x + r * 0.7f, my + r * 0.9f, 200f, 140f, false, pen)
-            Mood.SCARED -> { pen.style = Paint.Style.FILL; c.drawOval(x - r * 0.42f, my - r * 0.35f, x + r * 0.42f, my + r * 0.75f, pen) }
-            Mood.SLEEPY -> c.drawLine(x - r * 0.35f, my, x + r * 0.35f, my, pen)
-            Mood.SILLY -> { c.drawArc(x - r * 0.7f, my - r * 0.6f, x + r * 0.7f, my + r * 0.4f, 10f, 160f, false, pen); pen.style = Paint.Style.FILL; pen.color = Color.parseColor("#FF6B81"); c.drawOval(x + r * 0.05f, my + r * 0.1f, x + r * 0.6f, my + r * 0.95f, pen) }
-        }
+        Folk.face(c, (e.x - 0.5f) * cw, (e.y - CardArt.TALL / 2) * cw, e.gap * cw, e.size * cw, mood, blink, dx / far, dy / far, e.ink)
     }
 
     private fun people(c: Canvas, s: Show) {
@@ -1164,20 +1507,17 @@ class Stage(private val shelf: Shelf, val d: Float) {
                 pen.shader = RadialGradient(x, y, r, intArrayOf(fade(if (style.look == Look.NEON) color else style.good, 0.8f), 0), floatArrayOf(0.5f, 1f), Shader.TileMode.CLAMP)
                 c.drawCircle(x, y, r, pen); pen.shader = null
             }
+            // Whoever could be chosen for the card that's picked.
+            if (held == 0 && wants(s) && can(s, place) || s.game == Game.MAID && place == s.target) {
+                pen.reset(); pen.isAntiAlias = true; pen.style = Paint.Style.STROKE; pen.strokeWidth = 3 * d; pen.color = fade(style.good, 0.65f + 0.35f * sin(time * 7))
+                c.drawCircle(x, y, g.r * 1.32f + 2 * d * sin(time * 7), pen)
+            }
             c.save()
             val q = (g.squash.at * 0.09f).coerceIn(-0.3f, 0.3f)
             c.translate(x, y); c.scale(1 + q, 1 - q)
-            pen.reset(); pen.isAntiAlias = true
             val alpha = if (seat?.here == false || out) 0.45f else 1f
-            if (seat?.bot == true) { pen.style = Paint.Style.STROKE; pen.strokeWidth = 2.4f * d; pen.color = fade(color, alpha); c.drawLine(0f, -g.r, 0f, -g.r - 7 * d, pen); pen.style = Paint.Style.FILL; pen.color = fade(if (turn && time % 0.6f < 0.3f) Color.WHITE else color, alpha); c.drawCircle(0f, -g.r - 9 * d, 3.6f * d, pen) }
-            pen.style = Paint.Style.FILL; pen.color = fade(if (style.look == Look.NEON) blend(color, Color.BLACK, 0.72f) else color, alpha)
-            c.drawCircle(0f, 0f, g.r, pen)
-            pen.style = Paint.Style.STROKE; pen.strokeWidth = 2.2f * d
-            pen.color = fade(when (style.look) { Look.NEON -> color; Look.LIVELY -> CardArt.INK; Look.CLASSIC -> Color.WHITE; Look.PUB -> style.accent }, alpha)
-            c.drawCircle(0f, 0f, g.r, pen)
             val gaze = if (s.turn == s.me || s.turn < 0 || turn) 0f to 1f else guy(s.turn).let { val dx = it.x - g.x; val dy = it.y - g.y; val f = hypot(dx, dy).coerceAtLeast(1f); dx / f to dy / f }
-            val asleep = seat?.here == false
-            face(c, 0f, -g.r * 0.16f, g.r * 0.36f, g.r * 0.25f, if (asleep) Mood.SLEEPY else if (turn && g.mood == Mood.CALM) Mood.CALM else g.mood, g.blink < 0, gaze.first, gaze.second, if (style.look == Look.NEON) color else CardArt.INK)
+            Folk.draw(c, style, guise(place), g.r, if (seat?.here == false) Mood.SLEEPY else g.mood, g.blink < 0, gaze.first, gaze.second, time, alpha, wig = s.game == Game.TASTE && place == s.turn && !s.over)
             c.restore()
             label(c, seat?.name ?: "", x, g.y + g.r + 11 * d, 13f, style.chalk, if (out) 0.5f else 1f, most = w / others.size - 6 * d)
             badge(c, s, one, place, x, y, g.r)
@@ -1188,7 +1528,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
         val count = one.hand.size
         val left = when (s.game) {
             Game.TASTE, Game.PRESIDENT -> "${one.score}"
-            Game.FUSE -> null
+            Game.FUSE, Game.SPOONS -> null
             Game.SNAP -> null
             else -> if (count > 0) "$count" else null
         }
@@ -1197,16 +1537,17 @@ class Stage(private val shelf: Shelf, val d: Float) {
             c.drawCircle(x + r * 0.86f, y - r * 0.72f, 10 * d, pen)
             label(c, left, x + r * 0.86f, y - r * 0.72f, 12f, if (count == 1 && s.game == Game.RIOT) Color.WHITE else if (style.look == Look.CLASSIC) style.ink else style.onPanel)
         }
-        if (s.game == Game.FUSE) for (i in 0 until one.score) { pen.reset(); pen.isAntiAlias = true; pen.color = style.bad; c.save(); c.translate(x + (i - (one.score - 1) / 2f) * 13 * d, y - r - (if (view?.seat(place)?.bot == true) 19 else 9) * d); c.scale(11 * d, 11 * d); c.drawPath(Shapes.heart, pen); c.restore() }
+        if (s.game == Game.FUSE) hearts(c, one.score, x, y + r + 27 * d)
+        if (s.game == Game.SPOONS) hearts(c, one.score, x, y + r + 24 * d + ch * 0.36f)
         val tag = when (one.mark) {
-            Mark.READY -> "Ready"; Mark.PASSED -> "Passed"; Mark.OUT -> if (s.game == Game.FUSE) "Out" else "Done"; Mark.LAST -> if (s.game == Game.RIOT) "Last one" else null
+            Mark.READY -> "Ready"; Mark.PASSED -> "Passed"; Mark.OUT -> if (s.game == Game.FUSE || s.game == Game.SPOONS) "Out" else if (s.game == Game.MAID) "Safe" else "Done"; Mark.GRABBED -> "Got one"; Mark.LAST -> if (s.game == Game.RIOT) "Last one" else null
             Mark.PRESIDENT -> "President"; Mark.SCUM -> "Scum"; Mark.DOUBLE -> "Plays two"; Mark.JUDGE -> "Judge"; Mark.THINKING -> "Thinking"; else -> null
         } ?: return
         if (s.over) return
         val low = if (s.game == Game.TASTE || one.hand.isEmpty()) y + r + 27 * d else y + r * 0.68f
         pen.reset(); pen.isAntiAlias = true; style.body.on(pen); pen.textSize = 11 * d
         val half = pen.measureText(tag) / 2 + 6 * d
-        val hot = one.mark == Mark.PRESIDENT || one.mark == Mark.JUDGE || one.mark == Mark.LAST
+        val hot = one.mark == Mark.PRESIDENT || one.mark == Mark.JUDGE || one.mark == Mark.LAST || one.mark == Mark.GRABBED
         pen.color = if (hot) style.good else style.panel
         c.drawRoundRect(x - half, low - 8 * d, x + half, low + 8 * d, 8 * d, 8 * d, pen)
         label(c, tag, x, low, 11f, if (hot) Color.parseColor("#1A1208") else style.onPanel)
@@ -1234,7 +1575,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
         pen.shader = RadialGradient(13 * d, -r - 14 * d, 13 * d, intArrayOf(Color.WHITE, FIRE[0], 0), floatArrayOf(0f, 0.35f, 1f), Shader.TileMode.CLAMP)
         c.drawCircle(13 * d, -r - 14 * d, (10 + 3 * sin(time * 40)) * d, pen); pen.shader = null; pen.blendMode = null
         if (mine && s.fuse >= 0) label(c, "${s.fuse}", 0f, 2 * d, 30f, Color.WHITE, 1f, true)
-        else face(c, 0f, -4 * d, 10 * d, 7.5f * d, if (mine) Mood.CROSS else Mood.SMUG, time % 3.4f < 0.1f, 0f, 1f, Color.parseColor("#0B0B0E"))
+        else Folk.face(c, 0f, -4 * d, 10 * d, 7.5f * d, if (mine) Mood.CROSS else Mood.SMUG, time % 3.4f < 0.1f, 0f, 1f, Color.parseColor("#0B0B0E"))
         c.restore()
     }
 
@@ -1257,12 +1598,16 @@ class Stage(private val shelf: Shelf, val d: Float) {
     }
 
     /** Whether anything is moving that you'd miss if the drawing stopped. */
-    val restless: Boolean get() = full || !fx.quiet || later.isNotEmpty() || flyers.isNotEmpty() || cascade != null || sprites.values.any { it.wait > 0 || it.burning >= 0 || !it.x.still || !it.y.still || !it.flip.still }
+    val restless: Boolean get() = full || !fx.quiet || later.isNotEmpty() || flyers.isNotEmpty() || cries.isNotEmpty() || cascade != null || sprites.values.any { it.wait > 0 || it.burning >= 0 || !it.x.still || !it.y.still || !it.flip.still }
 
     companion object {
         /** Things to throw at each other. */
         val TOSSES = listOf("🍅", "❤️", "❄️", "💩", "🎉")
+        private val GOLD = intArrayOf(Color.parseColor("#FFD55E"), Color.parseColor("#C8871A"), Color.parseColor("#FFF1B8"))
+        private val WATER = intArrayOf(Color.parseColor("#5CC8FF"), Color.parseColor("#BDEBFF"), Color.WHITE)
         private val FIRE = intArrayOf(Color.parseColor("#FFD35C"), Color.parseColor("#FF8A1F"), Color.parseColor("#FF4A1C"))
+        /** How tall the tray of emotes is, more or less. */
+        private const val TRAY = 246
         /** How far cards that can't be played sink. */
         private const val LOW = 7
         /** Seconds between the ticks of the bomb, from plenty of time to none at all. */

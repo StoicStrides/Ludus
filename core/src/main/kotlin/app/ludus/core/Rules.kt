@@ -115,6 +115,10 @@ abstract class Rules(val names: List<String>, protected val house: Set<House>, p
             Game.PRESIDENT -> President(names, house, random)
             Game.FUSE -> Fuse(names, house, random)
             Game.TASTE -> Taste(names, house, random, words)
+            Game.FISH -> Fish(names, house, random)
+            Game.MAID -> Maid(names, house, random)
+            Game.SPOONS -> Spoons(names, house, random)
+            Game.SEVENS -> Sevens(names, house, random)
         }
     }
 }

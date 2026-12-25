@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import app.ludus.core.Act
 import app.ludus.core.Game
 import app.ludus.core.Guest
+import app.ludus.core.Guise
 import app.ludus.core.Handshake
 import app.ludus.core.Host
 import app.ludus.core.House
@@ -31,6 +32,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     private val main = Handler(Looper.getMainLooper())
     private val radio = radio { problem = it }
     private val store = Store(app)
+    val updater = Updater(app, ::post)
 
     // New every time Ludus starts, and only ever sent to the host. It's how a phone that drops out gets its place back.
     private val id = Handshake.random(8).joinToString("") { "%02x".format(it) }
@@ -43,6 +45,8 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         private set
     /** Hears about every change in turn, because Compose only shows the latest. */
     var onView: ((View) -> Unit)? = null
+    /** Somebody else is making a scene: who, which one, and how many times. */
+    var onCheer: ((String, Int, Int) -> Unit)? = null
     var games by mutableStateOf(emptyList<Found>())
         private set
     var problem by mutableStateOf<String?>(null)
@@ -60,6 +64,9 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     private var host: Host? = null
     private var guest: Guest? = null
     private var line: Line? = null
+    /** Every phone that has connected to this table, including any that are only here for a new version. */
+    private val lines = ArrayList<Line>()
+    private var dealt = Words()
     private var lostAt = 0L
     private var tries = 0
 
@@ -99,7 +106,9 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     // --- Hosting ---
 
     private fun seen(new: View) {
+        val before = view?.show?.round
         view = new
+        if (new.game == Game.TASTE && new.show != null && new.show?.round != before) host?.used?.takeIf { it.isNotEmpty() }?.let { store.played(it, dealt) }
         onView?.invoke(new)
     }
 
@@ -108,7 +117,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         leave()
         choose(choices.copy(game = game))
         step = Step.IN
-        val h = Host(Random.nextInt(10, 100), id, choices.name, ::now) { seen(it) }
+        val h = Host(Random.nextInt(10, 100), id, choices.name, ::now, guise = choices.guise, onCheer = { who, what, n -> onCheer?.invoke(who, what, n) }, copy = updater.copy, onNewer = updater::offered, onPiece = updater::piece) { seen(it) }
         host = h
         h.choose(game, choices.house)
         repeat(choices.bots.coerceIn(game.least - 1, 7)) { h.addBot() }
@@ -130,7 +139,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         // The computers were only keeping the seats warm. They can always be added again.
         if (view?.show == null) view?.seats.orEmpty().filter { it.bot }.forEach { h.remove(it.key) }
         radio.host(h.number) { streams ->
-            Line(streams, first = false, ::post, {}, { l, m -> if (host === h) h.hear(l, m) }, { h.lost(it) }).start()
+            Line(streams, first = false, ::post, {}, { l, m -> if (host === h) h.hear(l, m) }, { h.lost(it); updater.lost(it); lines.remove(it) }).also { lines += it }.start()
         }
     }
 
@@ -147,12 +156,19 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     fun rename(name: String) {
         choose(choices.copy(name = name.take(Host.MAX_NAME)))
         host?.rename(choices.name)
+        again()
+    }
+
+    fun dress(guise: Guise) {
+        choose(choices.copy(guise = guise))
+        host?.dress(guise) ?: guest?.dress(guise)
+        again()
     }
 
     fun start(): Boolean {
         val v = view ?: return false
         choose(choices.copy(learned = choices.learned + v.game))
-        return host?.start(if (v.game == Game.TASTE) words(v.house) else Words()) == true
+        return host?.start(if (v.game == Game.TASTE) words(v.house).also { dealt = it } else Words()) == true
     }
 
     fun lobby() = host?.lobby()
@@ -162,13 +178,18 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     fun look() {
         leave()
         step = Step.LOOKING
-        guest = Guest(id, Host.tidy(choices.name), { seen(it); step = Step.IN }, ::refused)
+        guest = guest()
         radio.look { games = it }
     }
 
-    /** Starts afresh with a new name, while still looking. */
-    fun again() {
-        if (step == Step.LOOKING) guest = Guest(id, Host.tidy(choices.name), { seen(it); step = Step.IN }, ::refused)
+    private fun guest() = Guest(
+        id, Host.tidy(choices.name), choices.guise, store.ownLines, { who, what, n -> onCheer?.invoke(who, what, n) }, updater.copy, updater::offered, updater::piece,
+        onView = { seen(it); step = Step.IN }, onRefused = ::refused,
+    )
+
+    /** Starts afresh with a new name or face, while still looking. */
+    private fun again() {
+        if (step == Step.LOOKING) guest = guest()
     }
 
     fun join(game: Found) {
@@ -190,11 +211,11 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
             streams, first = true, ::post,
             onOpen = { if (line === it && guest === g) g.open(it) else it.close() },
             onMessage = { l, m -> g.hear(l, m) },
-            onClosed = { g.lost(it); if (line === it && guest === g) dropped() },
+            onClosed = { g.lost(it); updater.lost(it); if (line === it && guest === g) dropped() },
         ).also { mine ->
             mine.start()
             // It should be over in a second or two. If it isn't, start again.
-            main.postDelayed({ if (line === mine && step != Step.IN) mine.close() }, 12_000)
+            main.postDelayed({ if (line === mine && step != Step.IN && step != Step.ENDED) mine.close() }, 12_000)
         }
     }
 
@@ -236,7 +257,13 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         radio.look { games = it }
     }
 
-    private fun refused(why: Refusal) = end(why)
+    private fun refused(why: Refusal) {
+        if (why != Refusal.DIFFERENT_VERSION) return end(why)
+        // One of the two phones can give the other a new version, so they stay connected.
+        radio.rest()
+        refusal = why
+        step = Step.ENDED
+    }
 
     private fun end(why: Refusal?) {
         line = null
@@ -252,9 +279,25 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     fun act(act: Act) { host?.act(act) ?: guest?.act(act) }
     fun toss(to: String, what: Int) { host?.toss(to, what) ?: guest?.toss(to, what) }
 
+    // --- Making a scene ---
+
+    private val shouting = HashMap<Int, Int>()
+
+    /** People will hammer this, so it's saved up and sent a few times a second. */
+    fun cheer(what: Int) {
+        if (shouting.isEmpty()) main.postDelayed({
+            for ((which, n) in shouting) host?.cheer(which, n) ?: guest?.cheer(which, n)
+            shouting.clear()
+        }, 150)
+        shouting[what] = (shouting[what] ?: 0) + 1
+    }
+
     fun leave() {
         host?.close()
         host = null
+        lines.toList().forEach { it.close() }
+        lines.clear()
+        updater.rest()
         guest?.leave()
         guest = null
         line = null

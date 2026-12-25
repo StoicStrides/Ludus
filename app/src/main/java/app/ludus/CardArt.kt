@@ -7,6 +7,9 @@ import android.graphics.BlendMode
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ComposePathEffect
+import android.graphics.CornerPathEffect
+import android.graphics.DiscretePathEffect
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
@@ -82,6 +85,15 @@ object Shapes {
     }
     fun suit(s: Suit) = when (s) { Suit.CLUBS -> club; Suit.DIAMONDS -> diamond; Suit.HEARTS -> heart; Suit.SPADES -> spade }
 
+    val block = path { addRect(-0.5f, -0.5f, 0.5f, 0.5f, Path.Direction.CW) }
+    val flake = path {
+        for (k in 0..5) {
+            val a = k * PI.toFloat() / 3f
+            val m = Matrix().apply { setRotate(Math.toDegrees(a.toDouble()).toFloat()) }
+            addPath(Path().apply { addRect(-0.035f, 0f, 0.035f, 0.5f, Path.Direction.CW); moveTo(0f, 0.24f); lineTo(0.16f, 0.4f); lineTo(0.2f, 0.36f); lineTo(0f, 0.16f); lineTo(-0.2f, 0.36f); lineTo(-0.16f, 0.4f); close() }, m)
+        }
+    }
+
     // One for each colour in Riot, so that nobody has to tell the colours apart.
     val triangle = path { moveTo(0f, -0.46f); lineTo(0.5f, 0.4f); lineTo(-0.5f, 0.4f); close() }
     val circle = path { addCircle(0f, 0f, 0.46f, Path.Direction.CW) }
@@ -118,6 +130,16 @@ object Shapes {
     val drop = path { moveTo(0f, -0.5f); cubicTo(0.12f, -0.22f, 0.34f, -0.02f, 0.34f, 0.18f); cubicTo(0.34f, 0.38f, 0.18f, 0.5f, 0f, 0.5f); cubicTo(-0.18f, 0.5f, -0.34f, 0.38f, -0.34f, 0.18f); cubicTo(-0.34f, -0.02f, -0.12f, -0.22f, 0f, -0.5f); close() }
     val crown = path { moveTo(-0.46f, 0.3f); lineTo(-0.5f, -0.24f); lineTo(-0.22f, 0.02f); lineTo(0f, -0.36f); lineTo(0.22f, 0.02f); lineTo(0.5f, -0.24f); lineTo(0.46f, 0.3f); close() }
 
+    /** A jester's hat with three points. The bells go on [BELLS]. */
+    val jester = path {
+        moveTo(-0.3f, 0.34f)
+        cubicTo(-0.34f, 0.1f, -0.36f, -0.06f, -0.52f, 0.06f); cubicTo(-0.5f, -0.24f, -0.26f, -0.34f, -0.13f, -0.12f)
+        cubicTo(-0.12f, -0.3f, -0.06f, -0.42f, 0f, -0.5f); cubicTo(0.06f, -0.42f, 0.12f, -0.3f, 0.13f, -0.12f)
+        cubicTo(0.26f, -0.34f, 0.5f, -0.24f, 0.52f, 0.06f); cubicTo(0.36f, -0.06f, 0.34f, 0.1f, 0.3f, 0.34f)
+        cubicTo(0.1f, 0.26f, -0.1f, 0.26f, -0.3f, 0.34f); close()
+    }
+    val BELLS = listOf(-0.52f to 0.09f, 0f to -0.52f, 0.52f to 0.09f)
+
     // These are lines, to be drawn with a pen.
     val turn = path {
         arcTo(RectF(-0.4f, -0.4f, 0.4f, 0.4f), 200f, 130f, true); arcTo(RectF(-0.4f, -0.4f, 0.4f, 0.4f), 20f, 130f, true)
@@ -137,6 +159,8 @@ object Shapes {
  */
 class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
     private val look = style.look
+    /** Whether cards are made of big square dots, which [Grid] does. */
+    private val dotted = look == Look.PIXEL || look == Look.FESTIVE
     private val done = ConcurrentHashMap<Any, Bitmap>()
     private val pictures = ConcurrentHashMap<String, Bitmap>()
 
@@ -168,7 +192,7 @@ class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
     }
 
     fun eyes(face: Face): Eyes? = if (look != Look.LIVELY) null else when (face.pack) {
-        Pack.PLAIN -> {
+        Pack.PLAIN -> if (face == Face.Joker) Eyes(0.5f, 0.8f, 0.13f, 0.09f, Mood.SILLY, INK) else {
             val mood = when (face.rank) { 2 -> Mood.HAPPY; 7 -> Mood.CROSS; 8 -> Mood.SLEEPY; 10 -> Mood.SMUG; 11 -> Mood.SILLY; 12, 13 -> Mood.SMUG; 14 -> Mood.HAPPY; else -> if (face.code % 3 == 0) Mood.HAPPY else Mood.CALM }
             val dy = when (face.suit) { Suit.HEARTS -> -0.06f; Suit.SPADES -> 0.05f; Suit.CLUBS -> -0.02f; Suit.DIAMONDS -> 0f }
             Eyes(0.5f, bodyY(face) + dy * bodySize(face), 0.13f * bodySize(face) / 0.6f, 0.085f * bodySize(face) / 0.6f, mood, INK)
@@ -239,18 +263,62 @@ class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
             c.restore()
         }
 
+        /** The line of a biro that's nearly run out, held by someone who isn't concentrating. */
+        fun biro(color: Int, thick: Float, wobble: Float = 1f): Paint = pen(color, thick).apply {
+            pathEffect = ComposePathEffect(CornerPathEffect(w * 0.03f), DiscretePathEffect(w * 0.045f, w * 0.0055f * wobble))
+        }
+
+        /** Colours [path] in by scribbling, going over the edge here and there. */
+        fun scribble(path: Path, color: Int, gap: Float = 0.026f, thick: Float = 0.014f, turn: Float = -38f) {
+            val b = RectF(); path.computeBounds(b, true)
+            c.save(); c.clipPath(path)
+            c.drawPath(path, fill(fade(color, 0.16f)))
+            val ink = biro(color, thick, 0.8f)
+            c.rotate(turn, b.centerX(), b.centerY())
+            val far = maxOf(b.width(), b.height()) * 0.75f
+            val zig = Path(); var y = b.centerY() - far; var left = true
+            zig.moveTo(b.centerX() - far, y)
+            while (y < b.centerY() + far) { zig.lineTo(b.centerX() + if (left) far else -far, y); y += gap * w; left = !left }
+            c.drawPath(zig, ink); c.restore()
+            c.drawPath(path, biro(color, thick * 0.9f))
+        }
+        fun scribble(path: Path, x: Float, y: Float, size: Float, color: Int, turn: Float = 0f, gap: Float = 0.026f) = scribble(placed(path, x, y, size, turn), color, gap, if (size < 0.2f) 0.011f else 0.014f)
+
+        /** A brass line round the card, stepped at the corners like the front of an old cinema. */
+        fun deco(color: Int, inset: Float, thick: Float) {
+            val a = inset * w; val s = 0.05f * w; val z = w - a; val y = h - a
+            fun frame(d: Float) = Path().apply {
+                moveTo(a + d + 2 * s, a + d); lineTo(z - d - 2 * s, a + d); lineTo(z - d - 2 * s, a + d + s); lineTo(z - d - s, a + d + s); lineTo(z - d - s, a + d + 2 * s); lineTo(z - d, a + d + 2 * s)
+                lineTo(z - d, y - d - 2 * s); lineTo(z - d - s, y - d - 2 * s); lineTo(z - d - s, y - d - s); lineTo(z - d - 2 * s, y - d - s); lineTo(z - d - 2 * s, y - d); lineTo(a + d + 2 * s, y - d)
+                lineTo(a + d + 2 * s, y - d - s); lineTo(a + d + s, y - d - s); lineTo(a + d + s, y - d - 2 * s); lineTo(a + d, y - d - 2 * s); lineTo(a + d, a + d + 2 * s); lineTo(a + d + s, a + d + 2 * s); lineTo(a + d + s, a + d + s); lineTo(a + d + 2 * s, a + d + s); close()
+            }
+            c.drawPath(frame(0f), pen(color, thick).apply { strokeJoin = Paint.Join.MITER })
+        }
+        /** Rays coming out of ([x], [y]), as on anything that wanted to look expensive in 1929. */
+        fun rays(x: Float, y: Float, near: Float, far: Float, n: Int, color: Int, thick: Float, from: Float = 0f, sweep: Float = 360f) {
+            val ink = pen(color, thick)
+            for (k in 0 until n) {
+                val a = Math.toRadians((from + sweep * k / if (sweep < 360f) n - 1 else n).toDouble()).toFloat()
+                val end = if (k % 2 == 0) far else near + (far - near) * 0.62f
+                c.drawLine((x + near * cos(a)) * w, (y + near * sin(a)) * w, (x + end * cos(a)) * w, (y + end * sin(a)) * w, ink)
+            }
+        }
+
         fun paper(color: Int = this@CardArt.style.paper) {
             when (look) {
                 Look.CLASSIC -> { card(fill(color)); card(pen(fade(Color.BLACK, 0.35f), 0.008f), 0.004f) }
                 Look.LIVELY -> card(fill(color))
                 Look.NEON -> { card(fill(blend(this@CardArt.style.paper, color, 0.12f))); c.drawRect(0f, 0f, 0f, 0f, p) }
                 Look.PUB -> aged(color)
+                Look.CASINO -> { card(fill(color)); card(pen(fade(Color.BLACK, 0.4f), 0.008f), 0.004f) }
+                Look.DOODLE -> { card(fill(Color.WHITE)); card(biro(this@CardArt.style.ink, 0.013f), 0.03f) }
+                Look.PIXEL, Look.FESTIVE -> card(fill(color))
             }
         }
 
         // --- Ordinary cards ---
 
-        fun front(face: Face) = when (face.pack) {
+        fun front(face: Face) = if (dotted) Grid(this@CardArt.style).front(face).draw(c, w) else when (face.pack) {
             Pack.PLAIN -> plain(face)
             Pack.RIOT -> riot(face)
             Pack.FUSE -> fuse(face)
@@ -263,6 +331,7 @@ class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
         }
 
         private fun plain(face: Face) {
+            if (face == Face.Joker) return joker()
             val color = this@CardArt.style.suits[face.suit.ordinal]
             val shape = Shapes.suit(face.suit)
             val short = Face.rankShort(face.rank)
@@ -276,6 +345,7 @@ class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
             }
             paper()
             if (look == Look.LIVELY) return character(face, color, shape, short)
+            if (look == Look.DOODLE) return doodled(face, color, shape, short)
             val index = this@CardArt.style.display
             corners {
                 write(short, 0.115f, 0.145f, type(index, 0.235f * if (look == Look.PUB) 0.86f else 1f, color), 0.185f)
@@ -283,6 +353,7 @@ class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
             }
             when {
                 face.rank in 11..13 -> court(short.lowercase() + face.suit.name[0].lowercase())
+                face.rank == 14 && look == Look.CASINO -> { rays(0.5f, 0.71f, 0.27f, 0.36f, 32, GOLD, 0.009f); shape(shape, 0.5f, 0.71f, 0.4f, fill(color)) }
                 face.rank == 14 && face.suit == Suit.SPADES -> art(picture("as"), RectF(0.25f, 0.38f, 0.75f, 1.036f))
                 face.rank == 14 -> shape(shape, 0.5f, 0.71f, 0.42f, fill(color))
                 else -> for ((x, y) in pips(face.rank)) shape(shape, x, y * TALL, 0.185f, fill(color), if (y > 0.5f) 180f else 0f)
@@ -292,7 +363,82 @@ class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
         private fun court(name: String) {
             val box = RectF(0.215f, 0.115f, 0.785f, TALL - 0.115f)
             art(picture(name), box)
-            c.drawRect(box.left * w, box.top * w, box.right * w, box.bottom * w, pen(if (look == Look.PUB) this@CardArt.style.ink else Color.parseColor("#1557B0"), 0.008f))
+            c.drawRect(box.left * w, box.top * w, box.right * w, box.bottom * w, pen(when (look) { Look.PUB -> this@CardArt.style.ink; Look.CASINO -> GOLD; else -> Color.parseColor("#1557B0") }, 0.008f))
+        }
+
+        /** The odd one out in Old Maid. */
+        private fun joker() {
+            val s = this@CardArt.style
+            val red = s.suits[1]; val dark = s.suits[3]
+            val word = "JOKER"
+            if (look == Look.NEON) {
+                paper(s.riot[4]); glow(s.riot[4], 0.016f) { card(it, 0.035f) }
+                glow(s.accent, 0.02f) { shape(Shapes.jester, 0.5f, 0.62f, 0.62f, it) }
+                for ((k, b) in Shapes.BELLS.withIndex()) glow(s.riot[k + 1], 0.014f) { c.drawCircle((0.5f + b.first * 0.62f) * w, (0.62f + b.second * 0.62f) * w, 0.03f * w, it) }
+                corners { glowText("J", 0.18f, 0.21f, 0.3f, s.accent, 0.24f) }; glowText(word, 0.5f, 1.08f, 0.19f, s.riot[4], 0.8f)
+                return
+            }
+            paper()
+            if (look == Look.LIVELY) {
+                card(fill(fade(Color.parseColor("#B57BFF"), 0.35f)), 0.05f)
+                val limb = pen(INK, 0.035f)
+                for (k in listOf(-1, 1)) { c.drawLine((0.5f + k * 0.24f) * w, 0.86f * w, (0.5f + k * 0.38f) * w, 0.7f * w, limb); c.drawLine((0.5f + k * 0.09f) * w, 1.05f * w, (0.5f + k * 0.1f) * w, 1.18f * w, limb); c.drawLine((0.5f + k * 0.1f) * w, 1.18f * w, (0.5f + k * 0.17f) * w, 1.18f * w, limb) }
+                c.drawCircle(0.5f * w, 0.84f * w, 0.26f * w, fill(Color.parseColor("#FFD23F")))
+                shape(Shapes.jester, 0.5f, 0.5f, 0.58f, fill(red)); shape(Shapes.jester, 0.5f, 0.5f, 0.58f, pen(INK, 0.014f))
+                for ((k, b) in Shapes.BELLS.withIndex()) { c.drawCircle((0.5f + b.first * 0.58f) * w, (0.5f + b.second * 0.58f) * w, 0.045f * w, fill(s.riot[k + 1])); c.drawCircle((0.5f + b.first * 0.58f) * w, (0.5f + b.second * 0.58f) * w, 0.045f * w, pen(INK, 0.012f)) }
+                corners { write("J", 0.18f, 0.19f, type(s.display, 0.3f, red), 0.26f) }
+                return
+            }
+            if (look == Look.DOODLE) {
+                figure(red, dark) { scribble(Shapes.jester, 0.5f, 0.42f, 0.44f, red); for (b in Shapes.BELLS) c.drawCircle((0.5f + b.first * 0.44f) * w, (0.42f + b.second * 0.44f) * w, 0.026f * w, biro(dark, 0.013f)) }
+                corners { down(word, 0.13f, 0.17f, 0.115f, red) }
+                return
+            }
+            corners { down(word, 0.105f, 0.13f, 0.112f, red) }
+            if (look == Look.CASINO) rays(0.5f, 0.7f, 0.31f, 0.4f, 32, GOLD, 0.008f)
+            // Half in one colour and half in the other.
+            c.drawOval(0.36f * w, 0.62f * w, 0.64f * w, 0.98f * w, fill(blend(s.paper, Color.parseColor("#E8B48C"), 0.55f))); c.drawOval(0.36f * w, 0.62f * w, 0.64f * w, 0.98f * w, pen(dark, 0.01f))
+            c.save(); c.clipRect(0f, 0f, w / 2, h); shape(Shapes.jester, 0.5f, 0.6f, 0.52f, fill(red)); c.restore()
+            c.save(); c.clipRect(w / 2, 0f, w, h); shape(Shapes.jester, 0.5f, 0.6f, 0.52f, fill(dark)); c.restore()
+            shape(Shapes.jester, 0.5f, 0.6f, 0.52f, pen(dark, 0.01f))
+            for (b in Shapes.BELLS) { c.drawCircle((0.5f + b.first * 0.52f) * w, (0.6f + b.second * 0.52f) * w, 0.035f * w, fill(GOLD)); c.drawCircle((0.5f + b.first * 0.52f) * w, (0.6f + b.second * 0.52f) * w, 0.035f * w, pen(dark, 0.008f)) }
+            for (k in listOf(-1, 1)) c.drawCircle((0.5f + k * 0.055f) * w, 0.78f * w, 0.014f * w, fill(dark))
+            c.drawArc(0.43f * w, 0.8f * w, 0.57f * w, 0.92f * w, 15f, 150f, false, pen(red, 0.014f))
+        }
+
+        /** [text] going down the card a letter at a time. */
+        private fun down(text: String, x: Float, y: Float, size: Float, color: Int) { for ((k, ch) in text.withIndex()) write("$ch", x, y + k * size * 1.08f, type(this@CardArt.style.display, size, color), size) }
+
+        /** A stick person, with whatever [hat] puts on their head. */
+        private fun figure(color: Int, ink: Int, hat: () -> Unit) {
+            val line = { biro(ink, 0.017f) }
+            fun stroke(vararg at: Float) { val p = Path(); p.moveTo(at[0] * w, at[1] * w); for (k in 2 until at.size step 2) p.lineTo(at[k] * w, at[k + 1] * w); c.drawPath(p, line()) }
+            c.drawPath(Path().apply { addCircle(0.5f * w, 0.62f * w, 0.115f * w, Path.Direction.CW) }, line())
+            stroke(0.5f, 0.735f, 0.5f, 1.02f); stroke(0.5f, 1.02f, 0.39f, 1.22f); stroke(0.5f, 1.02f, 0.61f, 1.22f)
+            stroke(0.5f, 0.82f, 0.34f, 0.93f); stroke(0.5f, 0.82f, 0.68f, 0.8f)
+            for (k in listOf(-1, 1)) c.drawCircle((0.5f + k * 0.04f) * w, 0.61f * w, 0.012f * w, fill(ink))
+            c.drawArc(0.455f * w, 0.62f * w, 0.545f * w, 0.69f * w, 20f, 140f, false, line())
+            hat()
+        }
+
+        /** Drawn at the back of the class. */
+        private fun doodled(face: Face, color: Int, shape: Path, short: String) {
+            val s = this@CardArt.style
+            corners {
+                write(short, 0.14f, 0.17f, type(s.display, 0.27f, color), 0.2f)
+                scribble(shape, 0.14f, 0.36f, 0.13f, color, gap = 0.018f)
+            }
+            when {
+                face.rank in 11..13 -> figure(color, s.ink) {
+                    if (face.rank != 11) { val z = if (face.rank == 13) 0.27f else 0.2f; scribble(Shapes.crown, 0.5f, 0.5f - z * 0.26f, z, Color.parseColor("#E8A010")) }
+                    else c.drawPath(Path().apply { moveTo(0.36f * w, 0.54f * w); lineTo(0.64f * w, 0.52f * w); lineTo(0.6f * w, 0.44f * w); lineTo(0.41f * w, 0.45f * w); close() }, biro(color, 0.017f))
+                    if (face.rank == 13) { c.drawPath(Path().apply { moveTo(0.68f * w, 0.92f * w); lineTo(0.7f * w, 0.46f * w); moveTo(0.63f * w, 0.77f * w); lineTo(0.75f * w, 0.78f * w) }, biro(s.ink, 0.018f)); scribble(Path().apply { moveTo(0.4f * w, 0.7f * w); lineTo(0.6f * w, 0.7f * w); lineTo(0.5f * w, 0.84f * w); close() }, s.ink, 0.018f, 0.01f) }
+                    if (face.rank == 12) { scribble(Path().apply { moveTo(0.5f * w, 0.88f * w); lineTo(0.68f * w, 1.13f * w); lineTo(0.32f * w, 1.13f * w); close() }, color); scribble(Shapes.heart, 0.71f, 0.74f, 0.13f, color, 12f, 0.018f) }
+                    if (face.rank == 11) scribble(shape, 0.72f, 0.7f, 0.17f, color, 10f, 0.02f)
+                }
+                face.rank == 14 -> { scribble(shape, 0.5f, 0.71f, 0.5f, color); for ((x, y, a) in listOf(Triple(0.27f, 0.45f, 0.35f), Triple(0.5f, 0.38f, 0.5f), Triple(0.73f, 0.45f, 0.65f))) { val dx = (a - 0.5f) * 0.4f; c.drawLine(x * w, y * w, (x + dx) * w, (y - 0.09f) * w, biro(s.ink, 0.014f)) } }
+                else -> for ((x, y) in pips(face.rank)) scribble(shape, x + 0.03f * (x - 0.5f), 0.71f + (y * TALL - 0.71f) * 0.93f, 0.17f, color, (if (y > 0.5f) 180f else 0f) + ((face.code * 7 + (x * 100 + y * 60).toInt()) % 15 - 7), 0.02f)
+            }
         }
 
         private fun art(picture: Bitmap, box: RectF) = c.drawBitmap(picture, null, RectF(box.left * w, box.top * w, box.right * w, box.bottom * w), fill(Color.WHITE).apply {
@@ -361,17 +507,32 @@ class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
                 corners { if (sign != null) glow(color, 0.016f) { shape(sign, 0.18f, 0.19f, 0.15f, it) } else glowText(label, 0.18f, 0.19f, 0.22f, color, 0.2f) }
                 return
             }
-            val print = if (look == Look.PUB) blend(this@CardArt.style.paper, Color.WHITE, 0.2f) else Color.WHITE
+            if (look == Look.DOODLE) {
+                paper()
+                if (wild) for (k in 0..3) scribble(Shapes.riot(k), if (k % 2 == 0) 0.3f else 0.7f, if (k < 2) 0.5f else 0.94f, 0.34f, four[k]) else scribble(Path().apply { addRoundRect(0.09f * w, 0.09f * w, 0.91f * w, h - 0.09f * w, 0.1f * w, 0.1f * w, Path.Direction.CW) }, color, 0.05f, 0.03f)
+                val ink = this@CardArt.style.ink
+                if (!wild || label.isNotEmpty()) { c.drawCircle(0.5f * w, 0.71f * w, 0.29f * w, fill(Color.WHITE)); c.drawPath(Path().apply { addCircle(0.5f * w, 0.71f * w, 0.29f * w, Path.Direction.CW) }, biro(ink, 0.015f)) }
+                if (sign != null) shape(sign, 0.5f, 0.71f, 0.34f, biro(color, 0.05f)) else if (label.isNotEmpty()) write(label, 0.5f, 0.71f, type(this@CardArt.style.display, if (label.length > 1) 0.36f else 0.46f, if (wild) ink else color), 0.5f)
+                corners {
+                    if (!wild) { c.drawCircle(0.19f * w, 0.2f * w, 0.1f * w, fill(Color.WHITE)) }
+                    if (sign != null) shape(sign, 0.19f, 0.2f, 0.12f, biro(color, 0.022f, 0.5f)) else if (label.isNotEmpty()) write(label, 0.19f, 0.2f, type(this@CardArt.style.display, 0.19f, if (wild) ink else color), 0.18f)
+                    if (!wild) { c.drawCircle(0.19f * w, 0.4f * w, 0.07f * w, fill(Color.WHITE)); shape(Shapes.riot(face.colour), 0.19f, 0.4f, 0.09f, fill(color)) }
+                }
+                return
+            }
+            val print = if (look == Look.PUB) blend(this@CardArt.style.paper, Color.WHITE, 0.2f) else if (look == Look.CASINO) Color.parseColor("#FBEFC8") else Color.WHITE
             when (look) { Look.CLASSIC -> { paper(); card(fill(color), 0.05f) } Look.PUB -> { aged(this@CardArt.style.paper); card(fill(fade(color, 0.9f)), 0.045f) } else -> paper(color) }
+            if (look == Look.CASINO) { if (!wild) rays(0.5f, 0.71f, 0.36f, 0.95f, 48, fade(blend(color, Color.WHITE, 0.45f), 0.4f), 0.012f); deco(GOLD, 0.045f, 0.014f) }
             c.save()
             c.clipPath(Path().apply { val i = if (look == Look.LIVELY) 0f else 0.05f * w; addRoundRect(i, i, w - i, h - i, 0.06f * w, 0.06f * w, Path.Direction.CW) })
             if (wild) { for (k in 0..3) shape(Shapes.riot(k), if (k % 2 == 0) 0.2f else 0.8f, if (k < 2) 0.35f else 1.07f, 0.52f, fill(four[k])) }
-            else shape(Shapes.riot(face.colour), 0.62f, 0.86f, 1.15f, fill(blend(color, Color.WHITE, 0.16f)))
+            else if (look != Look.CASINO) shape(Shapes.riot(face.colour), 0.62f, 0.86f, 1.15f, fill(blend(color, Color.WHITE, 0.16f)))
+            else { shape(Shapes.riot(face.colour), 0.5f, 0.71f, 0.72f, fill(blend(color, Color.BLACK, 0.3f))); shape(Shapes.riot(face.colour), 0.5f, 0.71f, 0.72f, pen(GOLD, 0.012f)) }
             c.restore()
             val y = if (look == Look.LIVELY) 0.56f else 0.71f
             if (wild && label.isEmpty()) quarters(0.5f, y, 0.44f, print)
             else if (sign != null) shape(sign, 0.5f, y, 0.42f, pen(print, 0.065f))
-            else write(label, 0.5f, y, type(this@CardArt.style.display, if (label.length > 1) 0.46f else 0.68f, print), 0.8f)
+            else write(label, 0.5f, y + if (look == Look.CASINO && face.colour == 0) 0.06f else 0f, type(this@CardArt.style.display, (if (label.length > 1) 0.46f else 0.68f) * if (look == Look.CASINO) 0.72f else 1f, print), 0.8f)
             corners { if (sign != null) shape(sign, 0.18f, 0.18f, 0.14f, pen(print, 0.026f)) else if (label.isEmpty()) quarters(0.18f, 0.18f, 0.15f, print) else write(label, 0.18f, 0.18f, type(this@CardArt.style.display, 0.2f, print), 0.2f)
                 if (!wild) shape(Shapes.riot(face.colour), 0.18f, 0.35f, 0.1f, fill(print)) }
         }
@@ -389,7 +550,7 @@ class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
             val t = face.trick
             val burns = t.burn > 0
             val hot = blend(Color.parseColor("#FFB02E"), Color.parseColor("#E0261B"), (t.burn - 1).coerceAtLeast(0) / 4f)
-            val color = if (burns) hot else when (look) { Look.CLASSIC -> Color.parseColor("#1557B0"); Look.LIVELY -> Color.parseColor("#7B4DFF"); Look.NEON -> Color.parseColor("#19E3FF"); Look.PUB -> Color.parseColor("#2E5673") }
+            val color = if (burns) hot else when (look) { Look.CLASSIC -> Color.parseColor("#1557B0"); Look.LIVELY -> Color.parseColor("#7B4DFF"); Look.NEON -> Color.parseColor("#19E3FF"); Look.PUB -> Color.parseColor("#2E5673"); Look.CASINO -> Color.parseColor("#E3B94F"); else -> Color.parseColor("#2F6FD6") }
             val sign = when (t) { Trick.SHOVE -> Shapes.shove; Trick.BOUNCE -> Shapes.bounce; Trick.PEEK -> Shapes.eye; Trick.SWAP -> Shapes.swap; else -> null }
             val solid = when (t) { Trick.DOUSE -> Shapes.drop; Trick.CHAOS -> Shapes.burst; else -> if (burns) Shapes.flame else null }
             val corner = when { burns -> "${t.burn}"; t == Trick.DOUBLE -> "×2"; t == Trick.DOUSE -> "+5"; t == Trick.CHAOS -> "?"; else -> "" }
@@ -402,10 +563,17 @@ class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
                 glowText(t.title, 0.5f, 1.22f, 0.15f, color, 0.8f)
                 return
             }
+            if (look == Look.DOODLE) {
+                paper()
+                if (corner.isNotEmpty()) write(corner, if (corner.length > 1) 0.25f else 0.2f, 0.22f, type(this@CardArt.style.display, if (corner.length > 1) 0.21f else 0.29f, color), 0.26f) else sign?.let { shape(it, 0.21f, 0.21f, 0.17f, biro(color, 0.022f, 0.5f)) }
+                if (t == Trick.DOUBLE) write("×2", 0.5f, 0.7f, type(this@CardArt.style.display, 0.5f, color), 0.8f) else if (sign != null) shape(sign, 0.5f, 0.68f, size, biro(color, 0.045f)) else { scribble(solid!!, 0.5f, 0.7f, size * 1.1f, color); if (burns) scribble(Shapes.flame, 0.5f, 0.7f + size * 0.18f, size * 0.55f, Color.parseColor("#F2B705"), gap = 0.02f) }
+                write(t.title, 0.5f, 1.22f, type(this@CardArt.style.display, 0.19f, color), 0.8f)
+                return
+            }
             val full = look == Look.LIVELY
-            paper(if (full) color else this@CardArt.style.paper)
+            paper(if (full) color else if (look == Look.CASINO) Color.parseColor("#17181C") else this@CardArt.style.paper)
             val main = if (full) Color.WHITE else color
-            if (!full) card(pen(color, 0.02f), 0.05f)
+            if (look == Look.CASINO) { rays(0.5f, 0.7f, 0.34f, 0.8f, 36, fade(color, 0.22f), 0.01f); deco(color, 0.045f, 0.014f) } else if (!full) card(pen(color, 0.02f), 0.05f)
             if (corner.isNotEmpty()) write(corner, if (corner.length > 1) 0.25f else 0.2f, 0.21f, type(this@CardArt.style.display, if (corner.length > 1) 0.19f else 0.25f, main), 0.26f) else sign?.let { shape(it, 0.2f, 0.2f, 0.17f, pen(main, 0.028f)) }
             if (t == Trick.DOUBLE) write("×2", 0.5f, 0.7f, type(this@CardArt.style.display, 0.42f, main), 0.8f)
             else if (sign != null) shape(sign, 0.5f, 0.68f, if (full && t != Trick.PEEK) 0.36f else size, pen(main, 0.055f))
@@ -420,9 +588,26 @@ class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
 
         fun words(face: Face, text: String) {
             val prompt = face == Face.Prompt
-            val back = when (look) { Look.CLASSIC -> "#A8071A"; Look.LIVELY -> "#5A35A8"; Look.NEON -> "#0B0716"; Look.PUB -> "#1E2622" }.let(Color::parseColor)
-            val color = if (prompt) if (look == Look.PUB) Color.parseColor("#F4F1E6") else Color.WHITE else this@CardArt.style.ink
+            val back = when (look) { Look.CLASSIC -> "#A8071A"; Look.LIVELY -> "#5A35A8"; Look.NEON -> "#0B0716"; Look.PUB -> "#1E2622"; Look.CASINO -> "#17181C"; Look.DOODLE -> "#FFE14D"; Look.PIXEL -> "#16162E"; Look.FESTIVE -> "#C8182C" }.let(Color::parseColor)
+            val color = if (prompt) when (look) { Look.PUB -> Color.parseColor("#F4F1E6"); Look.CASINO -> Color.parseColor("#F7E7BE"); Look.DOODLE -> this@CardArt.style.ink; else -> Color.WHITE } else this@CardArt.style.ink
             when {
+                look == Look.CASINO -> { paper(if (prompt) back else this@CardArt.style.paper); card(pen(GOLD, 0.012f), 0.035f) }
+                look == Look.DOODLE -> {
+                    // A sticky note for the question, and a torn-off bit of the exercise book for each answer.
+                    if (prompt) { card(fill(back)); c.drawRect(0f, 0f, w, h * 0.12f, fill(fade(Color.parseColor("#B98A00"), 0.16f))) }
+                    else { card(fill(Color.WHITE)); for (k in 1..9) c.drawLine(0.02f * w, (k * 0.142f + 0.06f) * w, 0.98f * w, (k * 0.142f + 0.06f) * w, pen(Color.parseColor("#CFE0F2"), 0.006f)); card(biro(this@CardArt.style.ink, 0.01f), 0.025f) }
+                }
+                look == Look.PIXEL -> {
+                    val s = w / Grid.W; val edge = if (prompt) this@CardArt.style.accent else Color.parseColor("#2A3FC8")
+                    c.drawRect(s, 0f, w - s, h, fill(edge)); c.drawRect(0f, s, w, h - s, fill(edge)); c.drawRect(s, s, w - s, h - s, fill(if (prompt) back else this@CardArt.style.paper))
+                }
+                look == Look.FESTIVE -> {
+                    // A gift tag, with a hole for the string.
+                    val shapeOf = Path().apply { moveTo(0.16f * w, 0f); lineTo(0.84f * w, 0f); lineTo(w, 0.14f * w); lineTo(w, h - 0.05f * w); quadTo(w, h, 0.95f * w, h); lineTo(0.05f * w, h); quadTo(0f, h, 0f, h - 0.05f * w); lineTo(0f, 0.14f * w); close() }
+                    c.drawPath(shapeOf, fill(if (prompt) back else this@CardArt.style.paper))
+                    c.save(); c.scale(0.93f, 0.95f, w / 2, h / 2); c.drawPath(shapeOf, pen(if (prompt) Color.parseColor("#F6CF6B") else Color.parseColor("#C8182C"), 0.008f).apply { pathEffect = android.graphics.DashPathEffect(floatArrayOf(0.03f * w, 0.025f * w), 0f) }); c.restore()
+                    c.drawCircle(w / 2, 0.075f * w, 0.034f * w, fill(Color.parseColor("#0B342C"))); c.drawCircle(w / 2, 0.075f * w, 0.034f * w, pen(Color.parseColor("#F6CF6B"), 0.012f))
+                }
                 look == Look.NEON -> { paper(); glow(if (prompt) this@CardArt.style.accent else Color.parseColor("#19E3FF"), 0.01f) { card(it, 0.03f) } }
                 prompt && look == Look.PUB -> { card(fill(Color.parseColor("#6B4222"))); card(fill(back), 0.04f) }
                 prompt -> { paper(back) }
@@ -430,18 +615,19 @@ class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
             }
             if (look == Look.LIVELY && !prompt) card(pen(Color.parseColor("#5A35A8"), 0.018f), 0.045f)
             val say = text.replace("_", "______")
-            val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; (if (look == Look.PUB || look == Look.NEON) this@CardArt.style.body else this@CardArt.style.display).on(this) }
+            val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; (if (look == Look.PUB || look == Look.NEON || look == Look.CASINO || look == Look.FESTIVE || look == Look.PIXEL) this@CardArt.style.body else this@CardArt.style.display).on(this) }
             val room = (w * 0.8f).toInt()
-            var size = if (prompt) 0.142f else 0.13f
+            val top = if (look == Look.FESTIVE) 0.16f else 0.1f
+            var size = (if (prompt) 0.142f else 0.13f) * if (look == Look.DOODLE) 1.12f else 1f
             var layout: StaticLayout
             do {
                 tp.textSize = size * w
                 layout = StaticLayout.Builder.obtain(say, 0, say.length, tp, room).setLineSpacing(0f, 1.04f).setIncludePad(false).setBreakStrategy(Layout.BREAK_STRATEGY_BALANCED).build()
                 size -= 0.004f
                 // Long words must never be cut in half.
-                val fits = layout.height < h - w * 0.2f && say.split(' ').all { tp.measureText(it) <= room }
+                val fits = layout.height < h - w * (top + 0.1f) && say.split(' ').all { tp.measureText(it) <= room }
             } while (!fits && size > 0.05f)
-            c.save(); c.translate(w * 0.1f, w * 0.1f); layout.draw(c); c.restore()
+            c.save(); c.translate(w * 0.1f, w * top); layout.draw(c); c.restore()
         }
 
         // --- Backs ---
@@ -500,6 +686,38 @@ class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
                     c.drawRect(0.42f * w, h / 2 - 0.1f * w, 0.56f * w, h / 2 + 0.12f * w, fill(brass)); c.drawArc(0.52f * w, h / 2 - 0.05f * w, 0.64f * w, h / 2 + 0.07f * w, -90f, 180f, false, pen(brass, 0.02f))
                     for (k in 0..2) c.drawCircle((0.435f + k * 0.055f) * w, h / 2 - 0.105f * w, 0.036f * w, fill(this@CardArt.style.paper))
                 }
+                Look.CASINO -> {
+                    paper()
+                    val black = Color.parseColor("#17181C")
+                    card(fill(black), 0.05f)
+                    c.save(); c.clipRect(0.09f * w, 0.09f * w, 0.91f * w, h - 0.09f * w)
+                    // Rows of fans, each one hiding the bottom of the row behind.
+                    val r = 0.1025f
+                    for (row in 0..16) for (col in -1..5) {
+                        val x = 0.09f + (col * 2 + 1 + row % 2) * r; val y = 0.06f + row * r * 0.92f
+                        c.drawCircle(x * w, y * w, r * w, fill(black))
+                        for (k in 1..3) c.drawCircle(x * w, y * w, r * w * k / 3f, pen(GOLD, if (k == 3) 0.009f else 0.006f))
+                    }
+                    c.restore()
+                    deco(GOLD, 0.075f, 0.013f)
+                    shape(Shapes.kite, 0.5f, TALL / 2, 0.6f, fill(Color.parseColor("#6E1022"))); shape(Shapes.kite, 0.5f, TALL / 2, 0.6f, pen(GOLD, 0.014f)); shape(Shapes.kite, 0.5f, TALL / 2, 0.52f, pen(GOLD, 0.006f))
+                    shape(Shapes.spade, 0.5f, TALL / 2, 0.22f, fill(GOLD))
+                }
+                Look.DOODLE -> {
+                    paper()
+                    val ink = this@CardArt.style.ink
+                    // Whatever comes into your head during double maths.
+                    val things = listOf(Shapes.star, Shapes.heart, Shapes.triangle, Shapes.circle, Shapes.kite, Shapes.flame, Shapes.spade, Shapes.square)
+                    val r = Random(11)
+                    for (j in 0..5) for (i in 0..3) {
+                        val x = 0.18f + i * 0.215f + (r.nextFloat() - 0.5f) * 0.05f; val y = 0.18f + j * 0.212f + (r.nextFloat() - 0.5f) * 0.05f
+                        if (i in 1..2 && j in 2..3) continue
+                        val color = if (r.nextInt(4) == 0) Color.parseColor("#D92B34") else ink
+                        if (r.nextInt(3) == 0) scribble(things[r.nextInt(things.size)], x, y, 0.13f, color, r.nextFloat() * 50 - 25, 0.02f) else shape(things[r.nextInt(things.size)], x, y, 0.13f, biro(color, 0.012f), r.nextFloat() * 50 - 25)
+                    }
+                    c.drawPath(Path().apply { addCircle(0.5f * w, h / 2, 0.19f * w, Path.Direction.CW) }, biro(ink, 0.018f)); for (k in listOf(-1, 1)) c.drawCircle((0.5f + k * 0.065f) * w, h / 2 - 0.04f * w, 0.02f * w, fill(ink)); c.drawArc(0.41f * w, h / 2 - 0.05f * w, 0.59f * w, h / 2 + 0.1f * w, 20f, 140f, false, biro(ink, 0.018f))
+                }
+                Look.PIXEL, Look.FESTIVE -> Grid(this@CardArt.style).back().draw(c, w)
             }
         }
     }
@@ -509,6 +727,7 @@ class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
         const val TALL = 1.42f
         const val PAD = 0.24f
         val INK = Color.parseColor("#2B1B4D")
+        val GOLD = Color.parseColor("#C99A2E")
 
         private val grain: Bitmap by lazy {
             val n = 160

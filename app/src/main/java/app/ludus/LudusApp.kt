@@ -39,6 +39,7 @@ fun LudusApp(model: LudusModel) {
     var settings by rememberSaveable { mutableStateOf(false) }
     var writing by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
+    var dressing by rememberSaveable { mutableStateOf(false) }
     var rules by rememberSaveable { mutableStateOf<Game?>(null) }
     /** The rules are being shown before a first game, so putting them away starts it. */
     var first by rememberSaveable { mutableStateOf(false) }
@@ -63,7 +64,7 @@ fun LudusApp(model: LudusModel) {
         "lobby" -> BackHandler { if (model.hosting && !model.open) model.leave() else leaving = true }
         else -> BackHandler { model.leave() }
     }
-    LaunchedEffect(scene) { if (scene != "game" && scene != "lobby") leaving = false }
+    LaunchedEffect(scene) { if (scene != "game" && scene != "lobby") leaving = false; if (scene == "game") dressing = false }
 
     Box(Modifier.fillMaxSize().background(LocalStyle.current.deep.c())) {
         if (scene != "game") Table()
@@ -75,18 +76,19 @@ fun LudusApp(model: LudusModel) {
             },
         ) { now ->
             when (now) {
-                "home" -> HomeScreen(model, onSettings = { settings = true }, onRules = { rules = it }, onJoin = nearbyToJoin)
-                "settings" -> SettingsScreen(model, onCards = { writing = true }) { settings = false }
+                "home" -> HomeScreen(model, onSettings = { settings = true }, onRules = { rules = it }, onYou = { dressing = true }, onJoin = nearbyToJoin)
+                "settings" -> SettingsScreen(model, onCards = { writing = true }, onYou = { dressing = true }) { settings = false }
                 "cards" -> CardsScreen(model) { writing = false }
-                "looking" -> LookingScreen(model)
+                "looking" -> LookingScreen(model) { dressing = true }
                 "ended" -> EndedScreen(model)
                 "lobby" -> LobbyScreen(
-                    model, onRules = { rules = it }, onOpen = { if (it) nearbyToOpen() else model.open(false) }, onLeave = { if (model.hosting && !model.open) model.leave() else leaving = true },
+                    model, onRules = { rules = it }, onYou = { dressing = true }, onOpen = { if (it) nearbyToOpen() else model.open(false) }, onLeave = { if (model.hosting && !model.open) model.leave() else leaving = true },
                     onStart = { val game = model.view?.game; if (game != null && game !in model.choices.learned) { first = true; rules = game } else model.start() },
                 )
                 else -> GameScreen(model, onRules = { rules = it }, onLeave = { leaving = true })
             }
         }
+        if (dressing && scene != "game" && scene != "ended") YouSheet(model) { dressing = false }
         rules?.let { game -> RulesSheet(game, view?.house ?: model.choices.house, if (first) "Got it. Deal!" else "Got it") { ok -> rules = null; if (first && ok) model.start(); first = false } }
     }
 

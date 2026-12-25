@@ -13,6 +13,7 @@ float noise(float2 p) {
     float2 i = floor(p); float2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(hash(i), hash(i + float2(1, 0)), f.x), mix(hash(i + float2(0, 1)), hash(i + float2(1, 1)), f.x), f.y);
 }
+float dot2(float2 v) { return dot(v, v); }
 """
 
 private const val HEAD = """
@@ -106,6 +107,91 @@ half4 main(float2 p) {
     float light = 1.0 - smoothstep(0.02, 0.74, length((p - size * float2(0.5 + tilt.x * 0.12, 0.38 + tilt.y * 0.08)) / size.y));
     c = mix(deep.rgb * c * 1.6, c * half3(1.30, 1.08, 0.80), half(light * flicker));
     return half4(mix(c, wash.rgb, half(washed * 0.4)), 1.0);
+}"""
+        // Velvet under a chandelier, woven with fans.
+        Look.CASINO -> """
+half4 main(float2 p) {
+    float2 q = p / unit;
+    float r = 34.0;
+    float2 g = float2(q.x, q.y) / float2(r * 2.0, r);
+    float best = 0.0; float inside = 0.0;
+    for (int k = 1; k >= -1; k--) {
+        float row = floor(g.y) + float(k);
+        float x = fract(g.x + 0.5 * mod(row, 2.0)) - 0.5;
+        float d = length(float2(x * r * 2.0, q.y - (row + 1.0) * r)) / r;
+        if (d < 1.0 && inside < 0.5) { inside = 1.0; float s = fract(d * 4.0); best = smoothstep(0.78, 0.9, s) * (1.0 - smoothstep(0.93, 1.0, s)); }
+    }
+    float2 l = (p - size * float2(0.5 + tilt.x * 0.16, 0.4 + tilt.y * 0.1)) / size.y;
+    float light = 1.0 - smoothstep(0.03, 0.72, length(l * float2(1.2, 1.0)));
+    float nap = noise(q * float2(2.2, 0.5)) * 0.5 + hash(floor(q * 1.6)) * 0.5;
+    half3 c = mix(deep.rgb, near.rgb, half(light)) * half(0.9 + nap * 0.18);
+    float shine = 0.55 + 0.45 * sin((p.x + p.y * 0.6) / size.y * 7.0 + tilt.x * 3.0 + time * 0.35);
+    c += half3(0.89, 0.70, 0.31) * half(best * (0.05 + 0.13 * light * shine));
+    return half4(mix(c, wash.rgb, half(washed * 0.45)), 1.0);
+}"""
+        // Squared paper, with a margin that somebody has been told to stay out of.
+        Look.DOODLE -> """
+half4 main(float2 p) {
+    float2 q = p / unit + float2(tilt.x, tilt.y) * 2.0;
+    float2 g = abs(fract(q / 19.0) - 0.5) * 19.0;
+    float line = max(smoothstep(9.0, 9.4, g.x), smoothstep(9.0, 9.4, g.y));
+    float fibre = noise(q * 0.9) * 0.6 + noise(q * 0.13) * 0.4;
+    half3 c = near.rgb * half(0.97 + 0.035 * fibre);
+    c = mix(c, half3(0.62, 0.78, 0.92), half(line * 0.55));
+    float margin = 1.0 - smoothstep(0.5, 1.1, abs(q.x - 25.0));
+    c = mix(c, half3(0.93, 0.42, 0.46), half(margin * 0.75));
+    float fall = smoothstep(0.35, 0.95, length((p - size * float2(0.5, 0.45)) / size.y));
+    c = mix(c, c * deep.rgb * 0.97, half(fall * 0.7));
+    return half4(mix(c, wash.rgb, half(washed * 0.4)), 1.0);
+}"""
+        // Hills going by at different speeds, in very few colours, with a moon.
+        Look.PIXEL -> """
+half4 main(float2 p) {
+    float block = 6.0 * unit;
+    float2 q = floor(p / block); float2 n = floor(size / block);
+    float y = q.y / n.y;
+    float dither = mod(q.x + q.y, 2.0) * 0.5;
+    float step1 = floor((y * 7.0) + dither) / 7.0;
+    half3 c = mix(deep.rgb, half3(0.20, 0.17, 0.44), half(clamp(step1 * 1.25, 0.0, 1.0)));
+    float s = hash(q + 7.0);
+    if (s > 0.991 && y < 0.6) c = mix(c, half3(0.95, 0.95, 0.85), half(0.18 + 0.3 * step(0.4, sin(time * 1.5 + s * 700.0))));
+    float2 m = q - floor(n * float2(0.8, 0.2));
+    if (dot2(m) < 30.0) c = half3(0.98, 0.93, 0.72);
+    if (dot2(m - float2(2.0, -1.0)) < 24.0) c = mix(deep.rgb, half3(0.20, 0.17, 0.44), half(0.25));
+    for (int k = 0; k < 3; k++) {
+        float f = float(k);
+        float x = q.x + floor(time * (1.0 + f * 1.4) + tilt.x * (3.0 + f * 4.0)) + f * 37.0;
+        float hill = floor((noise(float2(x * (0.07 - f * 0.012), f * 9.0)) * 0.6 + noise(float2(x * 0.19, f * 5.0)) * 0.22) * n.y * (0.22 - f * 0.03));
+        float top = floor(n.y * (0.72 + f * 0.1)) - hill;
+        if (q.y >= top) { c = mix(half3(0.17, 0.16, 0.42), half3(0.07, 0.10, 0.24), half(f / 2.0)); if (q.y < top + 1.0) c = mix(c, half3(0.36, 0.42, 0.85), half(0.55 - f * 0.13)); }
+    }
+    return half4(mix(c, wash.rgb, half(washed * 0.45)), 1.0);
+}"""
+        // A window at night with snow coming down past it, and the glow of a tree somewhere behind you.
+        Look.FESTIVE -> """
+float flakes(float2 q, float scale, float speed, float t) {
+    float2 g = float2(q.x / scale, q.y / scale - t * speed);
+    float2 cell = floor(g);
+    float r = hash(cell);
+    float2 at = float2(0.25 + 0.5 * hash(cell + 3.1) + 0.16 * sin(t * (0.6 + r) + r * 40.0), 0.25 + 0.5 * hash(cell + 9.7));
+    float d = length(fract(g) - at);
+    return step(0.45, r) * (1.0 - smoothstep(0.03 + 0.05 * r, 0.09 + 0.07 * r, d));
+}
+half4 main(float2 p) {
+    float2 q = p / unit + tilt * 10.0;
+    float2 l = (p - size * float2(0.5, 0.46)) / size.y;
+    float light = 1.0 - smoothstep(0.04, 0.8, length(l * float2(1.15, 1.0)));
+    half3 c = mix(deep.rgb, near.rgb, half(light));
+    for (int k = 0; k < 9; k++) {
+        float f = float(k);
+        float2 at = float2(hash(float2(f, 1.0)), hash(float2(f, 2.0))) * size;
+        float glow = exp(-length(p - at) / unit / (18.0 + 14.0 * hash(float2(f, 3.0)))) * (0.10 + 0.06 * sin(time * (0.7 + f * 0.13) + f * 2.0));
+        half3 hue = f < 3.0 ? half3(0.95, 0.75, 0.3) : (f < 6.0 ? half3(0.9, 0.2, 0.2) : half3(0.3, 0.85, 0.5));
+        c += hue * half(glow);
+    }
+    float snow = flakes(q, 64.0, 0.42, time) * 0.42 + flakes(q + 31.0, 40.0, 0.5, time) * 0.26 + flakes(q + 77.0, 25.0, 0.55, time) * 0.15;
+    c = mix(c, half3(0.96, 0.98, 1.0), half(snow));
+    return half4(mix(c, wash.rgb, half(washed * 0.45)), 1.0);
 }"""
     }
 }

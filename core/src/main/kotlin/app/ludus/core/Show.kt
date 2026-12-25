@@ -41,11 +41,35 @@ enum class Game(val title: String, val line: String, val least: Int, val most: I
         "Everything else is sabotage: shove the bomb at someone, bounce it back, swap hands, make the next player play two.",
         "Everyone has two lives. The last one standing wins.",
     )),
-    TASTE("Poor Taste", "Worst answer wins.", 3, 8, listOf(House.RUDE, House.OWN), listOf(
+    TASTE("Poor Taste", "Worst answer wins.", 3, 8, listOf(House.RUDE), listOf(
         "One person is the judge, and it moves round each turn. They get a card with a gap in it.",
         "Everyone else secretly picks the funniest or most awful answer from their hand.",
-        "The judge turns them over one at a time and picks a favourite. Nobody knows whose is whose until then.",
-        "First to five points wins. You can add cards of your own in Settings.",
+        "The judge taps the answers to turn them over, in any order, then picks a favourite. Nobody knows whose is whose until then.",
+        "First to five points wins. Write cards of your own in Settings, and they’re mixed in whoever’s hosting.",
+    )),
+    FISH("Go Fish", "Got any sevens?", 2, 8, listOf(House.WISH), listOf(
+        "Pick a card from your hand, then tap whoever you want to ask for more of the same rank.",
+        "If they’ve got any, they have to hand them all over, and you go again.",
+        "If they haven’t, it’s Go fish! You draw a card, and it’s the next player’s turn.",
+        "Four of a kind makes a set, which goes down in front of you. The most sets wins, so remember who asked for what.",
+    )),
+    MAID("Old Maid", "Don’t get stuck with the joker.", 2, 8, listOf(House.PEEKING), listOf(
+        "All the cards are dealt out, and every pair goes straight down. The joker has no pair.",
+        "On your turn, take a card from the next player’s hand without seeing it. Run your finger along to choose. If it makes a pair, that goes down too.",
+        "Whoever you’re taking from sees which card you’re hovering over, and feels it. Watch their face, and keep yours straight.",
+        "Get rid of all your cards and you’re safe. Whoever’s left with the joker loses.",
+    )),
+    SPOONS("Spoons", "Get four, grab a spoon, cause a fight.", 3, 8, listOf(House.HURRY), listOf(
+        "Everyone has four cards, and there’s one spoon too few.",
+        "Everybody picks a card to get rid of, and they’re all passed to the left at the same time.",
+        "Got four of a kind? Grab a spoon! As soon as anybody does, everyone else has to grab one too, and the slowest loses a life.",
+        "Grab when nobody has four and you lose a life yourself. The more people playing, the fewer lives you get. The last one standing wins.",
+    )),
+    SEVENS("Sevens", "Build it up, or block everyone else.", 3, 8, emptyList(), listOf(
+        "All the cards are dealt out. Whoever has the 7 of diamonds starts with it.",
+        "On your turn, play a 7, or a card that’s next to one already down in the same suit: sixes go under sevens, eights go on top.",
+        "If you can’t go, you pass. If you can, you have to, so choose what you give away.",
+        "Aces are low. First to get rid of everything wins.",
     )),
 }
 
@@ -63,13 +87,15 @@ enum class House(val title: String, val says: String, val usual: Boolean) {
     REVOLT("Revolution", "Four of a kind turns the ranks upside down", true),
     DITHER("No dithering", "Hold the bomb too long and it burns by itself", true),
     RUDE("Rude cards", "Turn this off for the clean ones, when Gran’s playing", true),
-    OWN("Our own cards", "Mix in the ones you’ve written", true),
+    WISH("Fish your wish", "Draw the rank you asked for, and you go again", true),
+    PEEKING("Nervous hands", "You can see which of your cards they’re hovering over", true),
+    HURRY("Keep it moving", "Take longer than ten seconds and a card is passed for you", true),
 }
 
 /** Something a player does. What [cards] and [choice] mean depends on [what]. */
 data class Act(val what: Do, val cards: List<Int> = emptyList(), val choice: Int = -1)
 
-enum class Do { PLAY, SWAP, READY, TAKE, DRAW, PASS, CALL, LAST, CATCH, SNAP, GIVE, PICK }
+enum class Do { PLAY, SWAP, READY, TAKE, DRAW, PASS, CALL, LAST, CATCH, SNAP, GIVE, PICK, POINT, GRAB }
 
 /** What else has to be chosen to play a card. */
 enum class Ask { COLOUR, PLAYER, RANK }
@@ -84,10 +110,11 @@ enum class Fx {
     DEAL, PLAY, DRAW, TAKE, FLOP, RESET, LOW, GHOST, BURN, SKIP, TURN, WILD, HIT, SWAP, ROTATE, LAST, CAUGHT,
     CLAIM, CALL, LIAR, HONEST, PASS, CLEAR, REVOLT, ROUND, TRIBUTE, FLIP, SNAP, OOPS, SHUFFLE,
     SINGE, DOUSE, SHOVE, PEEK, DOUBLE, CHAOS, BOOM, KEG, REVEAL, PICKED, READY, OUT, WIN, THROW,
+    ASK, HAND, FISH, WISH, BOOK, PAIR, DREW, MOVE, SPOON, GRABBED, SLOWEST,
 }
 
 /** What's written by a player's name. */
-enum class Mark { NONE, READY, PASSED, OUT, LAST, EXPOSED, PRESIDENT, SCUM, DOUBLE, JUDGE, THINKING }
+enum class Mark { NONE, READY, PASSED, OUT, LAST, EXPOSED, PRESIDENT, SCUM, DOUBLE, JUDGE, THINKING, GRABBED }
 
 /** One player's part of the table. */
 data class Place(
@@ -137,6 +164,11 @@ data class Show(
     val heat: Int = -1,
     /** Exactly how much fuse is left, if you've peeked. */
     val fuse: Int = -1,
+    /** In Old Maid, whose hand is being picked from, and the card that a finger is hovering over. */
+    val target: Int = -1,
+    val pointing: Int = 0,
+    /** How many spoons are left, or -1 if there never were any. */
+    val spoons: Int = -1,
     /** The ranks are upside down. */
     val revolt: Boolean = false,
     /** What the text cards say. */
@@ -144,6 +176,8 @@ data class Show(
     val line: String = "",
     /** The answers in Poor Taste, in no particular order. */
     val answers: List<Answer> = emptyList(),
+    /** They're all in, and being turned over. */
+    val judging: Boolean = false,
     /** How long is left, if there's a limit. */
     val endsIn: Long = -1,
     /** Changes with everything that opens a new chance to snap. */

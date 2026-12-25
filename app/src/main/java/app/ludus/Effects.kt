@@ -79,6 +79,10 @@ class Effects(private val style: Style, private val d: Float) {
         Look.NEON -> { burst(Bit.SPARK, n, x, y, party, 620f, 1.1f, 3.4f, 260f, 520f); wave(x, y, style.accent, 260f) }
         Look.PUB -> burst(Bit.CONFETTI, n, x, y, intArrayOf(style.accent, Color.parseColor("#F6D27A"), Color.parseColor("#B87A22")), 420f, 1.8f, 7f, 520f, 1_000f)
         Look.LIVELY -> burst(Bit.SHAPE, n, x, y, party, 460f, 1.9f, 15f, 560f, 950f, paths = listOf(Shapes.star, Shapes.heart, Shapes.circle, Shapes.triangle))
+        Look.CASINO -> { burst(Bit.CONFETTI, n, x, y, intArrayOf(CardArt.GOLD, style.accent, Color.parseColor("#FFF0B8"), style.riot[0]), 470f, 1.9f, 8f, 620f, 1_050f); burst(Bit.SHAPE, n / 5, x, y, intArrayOf(style.riot[0], style.riot[2], style.riot[3], Color.WHITE), 420f, 1.7f, 16f, 640f, 950f, paths = listOf(Shapes.circle)) }
+        Look.DOODLE -> burst(Bit.SHAPE, n, x, y, party, 430f, 1.8f, 15f, 520f, 900f, paths = listOf(Shapes.star, Shapes.heart, Shapes.triangle, Shapes.kite))
+        Look.PIXEL -> burst(Bit.SHAPE, n, x, y, party, 460f, 1.6f, 11f, 640f, 1_000f, paths = listOf(Shapes.block))
+        Look.FESTIVE -> { burst(Bit.CONFETTI, n / 2, x, y, intArrayOf(style.accent, style.good, Color.WHITE, style.riot[2]), 440f, 2f, 8f, 480f, 950f); burst(Bit.SHAPE, n / 2, x, y, intArrayOf(Color.WHITE), 360f, 2.4f, 14f, 170f, 600f, paths = listOf(Shapes.flake)) }
         Look.CLASSIC -> burst(Bit.SHAPE, n, x, y, intArrayOf(Color.WHITE, style.suits[1], style.suits[0]), 420f, 1.8f, 14f, 540f, 950f, paths = listOf(Shapes.heart, Shapes.spade, Shapes.diamond, Shapes.club))
     }
 
@@ -87,6 +91,10 @@ class Effects(private val style: Style, private val d: Float) {
         Look.CLASSIC -> if (hard) burst(Bit.DOT, 7, x, y, intArrayOf(fade(Color.WHITE, 0.35f)), 120f, 0.35f, 2.2f, 0f, 0f, 70f, 4f) else Unit
         Look.LIVELY -> burst(Bit.SHAPE, if (hard) 9 else 4, x, y, intArrayOf(Color.WHITE, style.good, color), 230f, 0.55f, 9f, 60f, 300f, 70f, paths = listOf(Shapes.star, Shapes.circle))
         Look.NEON -> { burst(Bit.SPARK, if (hard) 22 else 9, x, y, intArrayOf(color, Color.WHITE), 420f, 0.42f, 2.4f, 0f, 200f, 60f); wave(x, y, color, if (hard) 130f else 80f, 0.35f, 4f) }
+        Look.CASINO -> { burst(Bit.DOT, if (hard) 12 else 4, x, y, intArrayOf(style.accent, Color.parseColor("#FFF0B8")), 200f, 0.6f, 2.4f, 0f, 60f, 70f, 3f); if (hard) wave(x, y, style.accent, 110f, 0.4f, 2f) else Unit }
+        Look.DOODLE -> if (hard) burst(Bit.SHAPE, 6, x, y, intArrayOf(style.ink, style.suits[1]), 200f, 0.5f, 9f, 40f, 260f, 70f, paths = listOf(Shapes.star, Shapes.triangle)) else Unit
+        Look.PIXEL -> burst(Bit.SHAPE, if (hard) 12 else 5, x, y, intArrayOf(color, Color.WHITE), 260f, 0.4f, 7f, 0f, 200f, 64f, paths = listOf(Shapes.block))
+        Look.FESTIVE -> burst(Bit.DOT, if (hard) 14 else 6, x, y, intArrayOf(fade(Color.WHITE, 0.85f)), 170f, 0.7f, 3f, 10f, 160f, 70f, 3f)
         Look.PUB -> burst(Bit.SMOKE, if (hard) 7 else 3, x, y, intArrayOf(fade(Color.parseColor("#D8B98A"), 0.30f)), 90f, 0.6f, 15f, 0f, -20f, 70f, 3f)
     }
 
@@ -178,7 +186,8 @@ class Effects(private val style: Style, private val d: Float) {
             else -> {
                 p.style = Paint.Style.STROKE; p.strokeJoin = Paint.Join.ROUND
                 p.strokeWidth = size * if (style.look == Look.LIVELY) 0.26f else 0.16f
-                p.color = fade(if (style.look == Look.LIVELY) CardArt.INK else Color.parseColor(if (style.look == Look.PUB) "#1A0D06" else "#06331F"), alpha)
+                p.color = fade(style.edge, alpha)
+                if (style.look == Look.PIXEL) p.strokeJoin = Paint.Join.MITER
                 c.drawText(text, x, base + size * if (style.look == Look.LIVELY) 0.06f else 0.03f, p)
                 p.style = Paint.Style.FILL; p.color = fade(color, alpha)
                 c.drawText(text, x, base, p)
@@ -207,6 +216,9 @@ class Effects(private val style: Style, private val d: Float) {
         if (flash > 0) { p.reset(); p.color = fade(flashColor, flash); c.drawRect(-w, -h, w * 2, h * 2, p) }
     }
 
+    /** Something shouted, in the middle of wherever the canvas has been moved to. */
+    fun shout(c: Canvas, text: String, size: Float, alpha: Float, most: Float) = letters(c, text, 0f, 0f, size, style.good, alpha, most)
+
     /** Overshoots, and then settles at 1. */
     private fun springy(t: Float) = 1 - exp(-5 * t) * cos(9 * t)
 
@@ -223,13 +235,13 @@ class Effects(private val style: Style, private val d: Float) {
         val top = if (below) y + 10 * d else y - 44 * d
         c.save(); c.scale(s, s, x, y)
         box.set(mid - half, top, mid + half, top + 34 * d)
-        val fill = if (style.look == Look.NEON) style.panel else Color.WHITE.let { if (style.look == Look.PUB) style.paper else it }
+        val fill = if (style.look == Look.NEON) style.panel else style.paper.let { if (style.look == Look.LIVELY) Color.WHITE else it }
         val path = Path().apply {
             addRoundRect(box, 15 * d, 15 * d, Path.Direction.CW)
             op(Path().apply { val e = if (below) box.top + 3 * d else box.bottom - 3 * d; moveTo(x - 8 * d, e); lineTo(x + 8 * d, e); lineTo(x, y); close() }, Path.Op.UNION)
         }
         p.color = fill; p.setShadowLayer(5 * d, 0f, 2 * d, fade(Color.BLACK, 0.35f)); c.drawPath(path, p); p.clearShadowLayer()
-        if (style.look == Look.NEON) { p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * d; p.color = style.accent; c.drawPath(path, p); p.style = Paint.Style.FILL }
+        if (style.look == Look.NEON || style.pale || style.look == Look.CASINO) { p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * d; p.color = if (style.pale) style.ink else style.accent; c.drawPath(path, p); p.style = Paint.Style.FILL }
         p.color = if (style.look == Look.NEON) style.onPanel else style.ink; p.textAlign = Paint.Align.CENTER
         c.drawText(b.text, mid, box.centerY() - (p.ascent() + p.descent()) / 2, p)
         c.restore()

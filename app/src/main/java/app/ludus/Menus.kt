@@ -88,6 +88,10 @@ private fun hand(game: Game): List<Pair<Face, String?>> = when (game) {
     Game.PRESIDENT -> listOf(Face.plain(3, Suit.CLUBS), Face.plain(13, Suit.SPADES), Face.plain(12, Suit.HEARTS)).map { it to null }
     Game.FUSE -> listOf(Trick.BURN4, Trick.SHOVE, Trick.PEEK).map { Face.of(it) to null }
     Game.TASTE -> listOf(Face.Prompt to "What’s that noise coming from the loft? _.", Face.Text to "Nan’s false teeth in a pint glass", Face.Text to "One very angry goose")
+    Game.FISH -> listOf(Face.plain(7, Suit.CLUBS), Face.plain(7, Suit.DIAMONDS), Face.plain(7, Suit.HEARTS)).map { it to null }
+    Game.MAID -> listOf(Face.Back to null, Face.Joker to null, Face.Back to null)
+    Game.SPOONS -> listOf(Face.plain(12, Suit.CLUBS), Face.plain(12, Suit.HEARTS), Face.plain(12, Suit.SPADES)).map { it to null }
+    Game.SEVENS -> listOf(Face.plain(6, Suit.DIAMONDS), Face.plain(7, Suit.DIAMONDS), Face.plain(8, Suit.DIAMONDS)).map { it to null }
 }
 
 /** Holds up some cards. They sway a little, and lean with the phone. */
@@ -139,7 +143,7 @@ private fun Fan(game: Game, away: () -> Float, modifier: Modifier) {
 }
 
 @Composable
-fun HomeScreen(model: LudusModel, onSettings: () -> Unit, onRules: (Game) -> Unit, onJoin: () -> Unit) {
+fun HomeScreen(model: LudusModel, onSettings: () -> Unit, onRules: (Game) -> Unit, onYou: () -> Unit, onJoin: () -> Unit) {
     val s = LocalStyle.current
     val pager = rememberPagerState(model.choices.game.ordinal) { Game.entries.size }
     val scope = rememberCoroutineScope()
@@ -150,8 +154,12 @@ fun HomeScreen(model: LudusModel, onSettings: () -> Unit, onRules: (Game) -> Uni
     Column(Modifier.fillMaxSize().safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 10.dp, top = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Title("Ludus", 32.sp, Modifier.semantics { heading() })
-            Word("Settings", onClick = onSettings)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Avatar(model.choices.guise, 54.dp, Modifier.clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Change how you look", role = Role.Button) { Feel.tap(); onYou() }.semantics { contentDescription = "You" })
+                Word("Settings", onClick = onSettings)
+            }
         }
+        if (model.updater.state == Updater.State.READY) Column(Modifier.padding(horizontal = 22.dp)) { UpdatePanel(model) }
         HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), beyondViewportPageCount = 1) { page ->
             val game = Game.entries[page]
             Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
@@ -163,7 +171,7 @@ fun HomeScreen(model: LudusModel, onSettings: () -> Unit, onRules: (Game) -> Uni
         }
         Row(Modifier.padding(vertical = 6.dp), Arrangement.spacedBy(2.dp)) {
             for (g in Game.entries) Box(
-                Modifier.size(30.dp).clickable(remember { MutableInteractionSource() }, null, onClickLabel = g.title) { scope.launch { pager.animateScrollToPage(g.ordinal) } }.semantics { contentDescription = g.title },
+                Modifier.size(28.dp).clickable(remember { MutableInteractionSource() }, null, onClickLabel = g.title) { scope.launch { pager.animateScrollToPage(g.ordinal) } }.semantics { contentDescription = g.title },
                 Alignment.Center,
             ) { val on = pager.currentPage == g.ordinal; Box(Modifier.size(if (on) 11.dp else 7.dp).background(s.chalk.c().copy(alpha = if (on) 1f else 0.45f), CircleShape)) }
         }
@@ -185,8 +193,8 @@ fun HomeScreen(model: LudusModel, onSettings: () -> Unit, onRules: (Game) -> Uni
 fun Themes(model: LudusModel, color: Color = LocalStyle.current.chalk.c()) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), Arrangement.SpaceEvenly) {
-        for (look in Look.entries) {
+    Column { for (row in Look.entries.chunked(4)) Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), Arrangement.SpaceEvenly) {
+        for (look in row) {
             val on = model.choices.look == look
             val art = remember(look) { CardArt(Shelf(context), Style.of(look, Shelf(context)), (46 * density).toInt()) }
             val rise by animateFloatAsState(if (on) 1f else 0f, spring(0.45f, 420f), label = "rise")
@@ -200,7 +208,7 @@ fun Themes(model: LudusModel, color: Color = LocalStyle.current.chalk.c()) {
                 Say(look.title, size = 14.sp, bold = on, color = color)
             }
         }
-    }
+    } }
 }
 
 /** A screen with a heading, that scrolls if it has to. */
@@ -234,7 +242,7 @@ fun Field(value: String, hint: String, modifier: Modifier = Modifier, lines: Int
 }
 
 @Composable
-fun LobbyScreen(model: LudusModel, onRules: (Game) -> Unit, onOpen: (Boolean) -> Unit, onLeave: () -> Unit, onStart: () -> Unit) {
+fun LobbyScreen(model: LudusModel, onRules: (Game) -> Unit, onYou: () -> Unit, onOpen: (Boolean) -> Unit, onLeave: () -> Unit, onStart: () -> Unit) {
     val view = model.view ?: return
     val s = LocalStyle.current
     val host = model.hosting
@@ -257,14 +265,19 @@ fun LobbyScreen(model: LudusModel, onRules: (Game) -> Unit, onOpen: (Boolean) ->
             for (g in Game.entries) if (g == game) Push(g.title, Modifier.bringIntoViewRequester(chosen), size = 16.sp, tall = 44.dp) {} else Push(g.title, kind = Kind.QUIET, size = 16.sp, tall = 44.dp) { model.change(g, model.choices.house.filter { it in g.house }.toSet()) }
         }
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) { Say(game.line, Modifier.weight(1f), 17.sp); Word("How to play") { onRules(game) } }
+        UpdatePanel(model)
         Panel {
             Title("Who’s playing", 19.sp, color = ink)
-            if (host) Field(model.choices.name, "Your name") { model.rename(it) }
-            view.seats.forEachIndexed { i, seat ->
-                Row(Modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    Box(Modifier.size(30.dp).clip(CircleShape).background(s.seats[i % 8].c()), Alignment.Center) { Say(seat.name.take(1).uppercase(), size = 16.sp, bold = true, color = CardArt.INK.c()) }
+            view.seats.forEach { seat ->
+                val me = seat.key == view.you
+                Row(
+                    Modifier.fillMaxWidth().height(52.dp).then(if (me) Modifier.clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Change how you look", role = Role.Button) { Feel.tap(); onYou() } else Modifier),
+                    Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
+                ) {
+                    Avatar(seat.guise, 50.dp, mood = if (seat.here) Mood.HAPPY else Mood.SLEEPY)
                     Say(seat.name + if (seat.key == view.you) " (you)" else "", Modifier.weight(1f), 18.sp, ink, bold = seat.key == view.you)
                     if (seat.wins > 0) Say(if (seat.wins == 1) "1 win" else "${seat.wins} wins", size = 15.sp, color = ink)
+                    if (me) Say("Change", size = 16.sp, color = ink, bold = true)
                     if (seat.bot) Say("Computer", size = 14.sp, color = ink.copy(alpha = 0.75f))
                     if (host && seat.key != view.you) Word("Remove", color = ink) { model.remove(seat.key) }
                 }
@@ -276,7 +289,7 @@ fun LobbyScreen(model: LudusModel, onRules: (Game) -> Unit, onOpen: (Boolean) ->
             if (model.open) Title("Table ${view.number}", 40.sp, Modifier.fillMaxWidth().padding(vertical = 4.dp), ink, TextAlign.Center)
             model.problem?.let { Say(it, size = 15.sp, color = ink) }
         }
-        Panel(gap = 4.dp) {
+        if (game.house.isNotEmpty()) Panel(gap = 4.dp) {
             Title("House rules", 19.sp, color = ink)
             for (rule in game.house) Flip(rule.title, rule.says, rule in view.house, enabled = host) { on -> model.change(game, view.house.let { if (on) it + rule else it - rule }) }
         }
@@ -285,11 +298,18 @@ fun LobbyScreen(model: LudusModel, onRules: (Game) -> Unit, onOpen: (Boolean) ->
 }
 
 @Composable
-fun LookingScreen(model: LudusModel) {
+fun LookingScreen(model: LudusModel, onYou: () -> Unit) {
     val joining = model.joining
     val ink = LocalStyle.current.onPanel.c()
     Page("Join a table", "Back", model::leave) {
-        Panel { Field(model.choices.name, "Your name") { model.rename(it); model.again() } }
+        Panel {
+            Row(Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Change how you look", role = Role.Button) { Feel.tap(); onYou() }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Avatar(model.choices.guise, 62.dp)
+                Say(model.choices.name.ifBlank { "Add your name" }, Modifier.weight(1f), 20.sp, ink, bold = true)
+                Say("Change", size = 16.sp, color = ink, bold = true)
+            }
+        }
+        if (model.updater.state == Updater.State.READY) UpdatePanel(model)
         if (joining != null) Say("Joining table ${joining.number}…", size = 20.sp)
         else if (model.games.isEmpty()) Say("Looking for tables nearby. Ask whoever’s hosting to turn on “Let nearby phones join”.", size = 18.sp)
         for (g in model.games) Push("Table ${g.number}", Modifier.fillMaxWidth(), tall = 74.dp, size = 28.sp, enabled = joining == null) { model.join(g) }
@@ -301,20 +321,28 @@ fun LookingScreen(model: LudusModel) {
 fun EndedScreen(model: LudusModel) = Page("Table closed", "Home", model::leave) {
     Say(when (model.refusal) {
         Refusal.FULL -> "That table’s full. Eight is the most that can play."
-        Refusal.DIFFERENT_VERSION -> "The two phones have different versions of Ludus. Put the same one on both."
+        Refusal.DIFFERENT_VERSION -> if (model.updater.state == Updater.State.NONE) "This phone has a different Ludus from the one at that table. If this is the newer one, stay on this screen and tell whoever’s hosting to press “Get it”." else "This phone needs a newer Ludus before it can play at that table."
         Refusal.REMOVED -> "You’ve been taken off that table."
         Refusal.CLOSED -> "The host has closed the table."
         null -> "The connection to the host was lost, and it didn’t come back."
     }, size = 20.sp)
+    UpdatePanel(model)
     Push("Find another table", Modifier.fillMaxWidth()) { model.look() }
 }
 
 @Composable
-fun SettingsScreen(model: LudusModel, onCards: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(model: LudusModel, onCards: () -> Unit, onYou: () -> Unit, onBack: () -> Unit) {
     val c = model.choices
     val ink = LocalStyle.current.onPanel.c()
     val context = LocalContext.current
     Page("Settings", "Done", onBack) {
+        Panel {
+            Row(Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Change how you look", role = Role.Button) { Feel.tap(); onYou() }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Avatar(c.guise, 62.dp)
+                Say(c.name.ifBlank { "Add your name" }, Modifier.weight(1f), 20.sp, ink, bold = true)
+                Say("Change", size = 16.sp, color = ink, bold = true)
+            }
+        }
         Panel { Title("Theme", 19.sp, color = ink); Themes(model, ink) }
         Panel {
             Title("Feel", 19.sp, color = ink)
@@ -322,12 +350,14 @@ fun SettingsScreen(model: LudusModel, onCards: () -> Unit, onBack: () -> Unit) {
             Picks(listOf(0 to "Off", 1 to "Light", 2 to "Full"), c.vibration) { model.choose(c.copy(vibration = it)); Feel.land(true) }
             Flip("Sounds", "Silent whenever your phone is", c.sounds) { model.choose(c.copy(sounds = it)) }
             Flip("Shaking and flashing", "Turn this off for a calmer table that also uses less battery", c.lively) { model.choose(c.copy(lively = it)) }
+            Flip("Other people’s emotes", "Turn this off if they’re being unbearable", c.cheers) { model.choose(c.copy(cheers = it)) }
         }
         Panel {
             Title("Poor Taste", 19.sp, color = ink)
             val own = remember { Words.read(model.ownCards.lineSequence()) }
             Say(if (own.prompts.isEmpty() && own.answers.isEmpty()) "Add cards of your own: in-jokes, family scandals, anything." else "You’ve written ${count(own.prompts.size, "prompt")} and ${count(own.answers.size, "answer")}.", color = ink)
             Push("Your own cards", Modifier.fillMaxWidth(), Kind.QUIET, 17.sp, onClick = onCards)
+            Flip("Mix in my cards", "At every table you play at, whoever’s hosting", c.own) { model.choose(c.copy(own = it)) }
         }
         Panel {
             Title("Private by design", 19.sp, color = ink)
@@ -355,7 +385,7 @@ fun CardsScreen(model: LudusModel, onBack: () -> Unit) {
             Field(text, "Dad’s chilli\nNothing scares me like ___.", lines = 9) { text = it; model.ownCards = it }
             Say("${count(words.prompts.size, "prompt")}, ${count(words.answers.size, "answer")}", color = ink, bold = true)
         }
-        Say("They’re kept on this phone, and mixed in whenever it hosts.", size = 15.sp)
+        Say(if (model.choices.own) "They’re mixed in at every table you play at. If someone else is hosting, their phone gets a copy for as long as the table’s open." else "“Mix in my cards” is off in Settings, so nobody will see these.", size = 15.sp)
     }
 }
 
@@ -369,7 +399,7 @@ fun RulesSheet(game: Game, house: Set<House>, done: String, onDone: (Boolean) ->
             Title(game.title, 28.sp, Modifier.semantics { heading() }, ink)
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
                 for (line in game.how) Say(line, color = ink)
-                val on = game.house.filter { it in house && it != House.OWN && it != House.RUDE }
+                val on = game.house.filter { it in house && it != House.RUDE }
                 if (on.isNotEmpty()) Say("House rules in play", color = ink, bold = true)
                 for (rule in on) Say("${rule.title}: ${rule.says.replaceFirstChar { it.lowercase() }}.", color = ink)
             }

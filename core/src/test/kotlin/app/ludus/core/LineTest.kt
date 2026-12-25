@@ -35,7 +35,7 @@ class LineTest {
         fun join(k: Int) {
             val (near, far) = ends()
             sockets[k] = near
-            val guest = Guest("id$k", "Guest $k", { views[k] = it }, {})
+            val guest = Guest("id$k", "Guest $k", onView = { views[k] = it }, onRefused = {})
             Line(far.streams(), false, main, {}, { l, m -> host.hear(l, m) }, { host.lost(it) }).start()
             Line(near.streams(), true, main, { guest.open(it) }, { l, m -> guest.hear(l, m) }, { guest.lost(it) }).start()
         }

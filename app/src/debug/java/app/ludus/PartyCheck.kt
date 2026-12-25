@@ -50,9 +50,45 @@ class PartyCheck : Activity() {
         look()
     }
 
+    /** Joins a table whose host has [file], gets it across with a dropped connection in the middle, and hands it to Android. */
+    private fun update(file: java.io.File) {
+        val new = packageManager.getPackageArchiveInfo(file.path, 0)!!
+        val app = file.readBytes()
+        val radio = Phone()
+        var hosted: app.ludus.core.Host? = null
+        val copy = app.ludus.core.Copy(new.longVersionCode.toInt(), app.size) { from, n -> app.copyOfRange(from, from + n) }
+        val host = app.ludus.core.Host(42, "host", "Host", android.os.SystemClock::elapsedRealtime, copy = copy) {}
+        hosted = host
+        host.choose(Game.TASTE, emptySet())
+        fun tick() { hosted?.tick(); main.postDelayed(::tick, 33) }
+        tick()
+        radio.host(42) { s -> app.ludus.core.Line(s, first = false, { main.post(it) }, {}, { l, m -> host.hear(l, m) }, { host.lost(it) }).start() }
+        val guest = LudusModel(application) { Phone() }
+        val u = guest.updater
+        guest.look()
+        val began = System.currentTimeMillis()
+        wait("the table can be seen", 20, {
+            guest.join(guest.games[0])
+            wait("the newer version is offered", 60, {
+                u.get()
+                wait("some of it has come across", 60, {
+                    val some = u.got
+                    links.last().let { runCatching { it.shutdownInput() }; runCatching { it.shutdownOutput() }; it.close() }
+                    wait("it carries on after a break", 120, {
+                        wait("all of it is here, and it's really ours", 240, {
+                            Log.i("Party", "took ${(System.currentTimeMillis() - began) / 1000} s for ${app.size} bytes")
+                            u.install(this)
+                        }) { u.state == Updater.State.READY }
+                    }) { u.got > some }
+                }) { u.got > 0.2f }
+            }) { u.state == Updater.State.OFFERED && guest.step == Step.IN }
+        }) { guest.games.isNotEmpty() }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         android.os.StrictMode.setThreadPolicy(android.os.StrictMode.ThreadPolicy.LAX) // Only the pretend radio connects on this thread.
+        intent.getStringExtra("update")?.let { return update(java.io.File(getExternalFilesDir(null), it)) }
         val host = LudusModel(application) { Phone() }
         val a = LudusModel(application) { Phone() }
         val b = LudusModel(application) { Phone() }

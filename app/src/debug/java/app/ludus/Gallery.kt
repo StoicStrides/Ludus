@@ -8,6 +8,7 @@ import app.ludus.core.Do
 import app.ludus.core.Face
 import app.ludus.core.Fx
 import app.ludus.core.Game
+import app.ludus.core.Guise
 import app.ludus.core.House
 import app.ludus.core.Rules
 import app.ludus.core.Seat
@@ -21,7 +22,9 @@ import kotlin.random.Random
 /** Plays whole games against the clock, as fast as they'll go, and saves pictures of the moments worth checking. */
 class Gallery(private val shelf: Shelf, private val out: File, private val words: () -> Words, private val say: (String) -> Unit, private val picture: (Int, Int, (Canvas) -> Unit) -> Bitmap) {
 
-    fun run(want: String) { Feel.sounds = false; Feel.vibration = 0; out.mkdirs(); when (want) { "cards" -> sheets(); "sounds" -> sounds(); "touch" -> touch(); "aim" -> aim(); else -> games(want) } }
+    fun run(want: String) { Feel.sounds = false; Feel.vibration = 0; out.mkdirs(); when (want) { "cards" -> sheets(); "folk" -> folk(); "sounds" -> sounds(); "touch" -> touch(); "aim" -> aim(); else -> games(want) } }
+
+    private val guises = List(8) { Guise(listOf(10, 1, 14, Guise.ROBOT, 6, 15, Guise.ROBOT, 9)[it], listOf(5, 1, 7, 4, 0, 6, 2, 9)[it]) }
 
     private fun save(name: String, b: Bitmap) = File(out, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
@@ -33,17 +36,31 @@ class Gallery(private val shelf: Shelf, private val out: File, private val words
             val w = 150; val h = 213
             val style = Style.of(look, shelf)
             val art = CardArt(shelf, style, w)
-            val all = (Decks.plain + Decks.riot.distinct() + Decks.fuse.distinct()).map { f -> art.front(f, null).let { b -> IntArray(b.width * b.height).also { px -> b.getPixels(px, 0, b.width, 0, 0, b.width, b.height) }.contentHashCode() } }
+            val all = (Decks.plain + Face.Joker + Decks.riot.distinct() + Decks.fuse.distinct()).map { f -> art.front(f, null).let { b -> IntArray(b.width * b.height).also { px -> b.getPixels(px, 0, b.width, 0, 0, b.width, b.height) }.contentHashCode() } }
             say("$look: ${all.size} cards, ${all.size - all.toSet().size} look the same as another")
             val b = Bitmap.createBitmap(10 * (w + 8), 4 * (h + 8), Bitmap.Config.ARGB_8888)
             val c = Canvas(b); c.drawColor(style.table)
             fun put(i: Int, j: Int, m: Bitmap) = c.drawBitmap(Bitmap.createScaledBitmap(m, w, h, true), 4f + i * (w + 8), 4f + j * (h + 8), null)
-            some.forEachIndexed { i, f -> put(i, 0, art.front(f, null)) }; put(8, 0, art.back)
+            some.forEachIndexed { i, f -> put(i, 0, art.front(f, null)) }; put(8, 0, art.back); put(9, 0, art.front(Face.Joker, null))
             riot.forEachIndexed { i, f -> put(i, 1, art.front(f, null)) }
             fuse.forEachIndexed { i, f -> put(i, 2, art.front(f, null)) }
             put(0, 3, art.front(Face.Prompt, "Grandad’s last words were “_.”")); put(1, 3, art.front(Face.Text, "One very angry goose"))
             put(2, 3, art.front(Face.Text, "Shagging in a tent with the lantern on")); put(3, 3, art.front(Face.Prompt, "Dear Sir, I am writing to complain about the _ I found in my hotel bed."))
             save("cards-$look", b)
+        }
+    }
+
+    /** Everyone there is, in every theme, and some of them having feelings. */
+    private fun folk() {
+        for (look in Look.entries) {
+            val style = Style.of(look, shelf); val z = 96
+            save("folk-$look", picture(9 * z, 4 * z) { c ->
+                c.drawColor(style.table)
+                fun put(i: Int, j: Int, g: Guise, m: Mood = Mood.HAPPY, wig: Boolean = false) { c.save(); c.translate((i + 0.5f) * z, (j + 0.62f) * z); Folk.draw(c, style, g, z * 0.29f, m, time = 1.1f, wig = wig); c.restore() }
+                for (k in 0..16) put(k % 9, k / 9, Guise(k, k % 12))
+                for (k in 0..6) put(k, 2, Guise(k * 2 + 1, (k + 5) % 12), Mood.entries[k])
+                for (k in 0..8) put(k, 3, Guise(listOf(0, 1, 3, 4, 8, 10, 12, 15, 16)[k], k), Mood.SMUG, true)
+            })
         }
     }
 
@@ -100,7 +117,7 @@ class Gallery(private val shelf: Shelf, private val out: File, private val words
             val rules = Rules.of(game, names, house, random, words())
             val seats = names.mapIndexed { i, s -> Seat("$i", s, bot = i > 0, place = i) }
             val stage = Stage(shelf, 1.75f)
-            stage.dress(Style.of(Look.entries[seed % 4], shelf)); stage.size(720f, if (seed % 2 == 0) 1600f else 1280f, 42f, 42f)
+            stage.dress(Style.of(Look.entries[(seed + game.ordinal) % 8], shelf)); stage.size(720f, if (seed % 2 == 0) 1600f else 1280f, 42f, 42f)
             var now = 0L; var yes = 0; var no = 0; var asked: Pair<List<Int>, app.ludus.core.Ask>? = null
             fun tell() { stage.show(View(12, "0", if (seed == 3) "1" else "0", seats, game, house, rules.show(0), rules.beats.toList())); rules.beats.clear() }
             stage.onAct = { act -> if (rules.act(0, act, now)) { yes++; tell() } else { no++; if (no < 3) say("  refused $act in ${rules.show(0).line}") } }
@@ -121,7 +138,7 @@ class Gallery(private val shelf: Shelf, private val out: File, private val words
                 val waiting = asked
                 if (waiting != null) {
                     asked = null
-                    stage.send(app.ludus.core.Act(s.play, waiting.first, when (waiting.second) { app.ludus.core.Ask.COLOUR -> random.nextInt(4); app.ludus.core.Ask.PLAYER -> (1 until n).filter { s.places[it].mark != app.ludus.core.Mark.OUT }.random(random); app.ludus.core.Ask.RANK -> s.claims.random(random) }))
+                    stage.send(app.ludus.core.Act(s.play, waiting.first, when (waiting.second) { app.ludus.core.Ask.COLOUR -> random.nextInt(4); app.ludus.core.Ask.PLAYER -> (1 until n).filter { s.places[it].mark != app.ludus.core.Mark.OUT && (game != Game.FISH || s.places[it].hand.isNotEmpty()) }.random(random); app.ludus.core.Ask.RANK -> s.claims.random(random) }))
                     continue
                 }
                 val can = stage.spots.filter { it.playable }
@@ -133,13 +150,28 @@ class Gallery(private val shelf: Shelf, private val out: File, private val words
                     if (stage.down(random.nextInt(720).toFloat(), 1300f)) { stage.move(random.nextInt(720).toFloat(), 1305f); stage.cancel() }
                     continue
                 }
+                if (stage.favourite >= 0) { stage.crown(); continue }
+                if (game == Game.SPOONS && random.nextInt(5) == 0 && s.buttons.any { it.act == Do.GRAB && it.hot }) { stage.grab(); continue }
+                if (game == Game.MAID && s.target > 0) {
+                    // Along the hand, then either pull one down or press it again.
+                    val a = can.random(random)
+                    if (!stage.down(a.box.centerX(), a.box.centerY())) { misses++; continue }
+                    drags++; stage.move(card.box.centerX(), card.box.centerY())
+                    if (random.nextBoolean()) { for (k in 1..12) { stage.move(card.box.centerX(), card.box.centerY() + k * 25f); stage.step(0.016f) }; stage.up(card.box.centerX(), card.box.centerY() + 300) }
+                    else { stage.up(card.box.centerX(), card.box.centerY()); stage.step(0.02f); if (stage.ready) stage.play() }
+                    continue
+                }
                 val x = card.box.left + 12; val y = card.box.top + if (card.id < 0) 60 else 40
                 if (card.id < 0) { stage.poke(x + 30, y); continue }
                 if (!stage.down(x, y)) { misses++; continue }
                 drags++
                 if (s.together == app.ludus.core.Together.SWAP) { stage.up(x, y); if (random.nextInt(4) == 0) stage.onAct(app.ludus.core.Act(Do.READY)) }
                 else if (random.nextBoolean()) { for (k in 1..12) { stage.move(x + k, y - k * 25f); stage.step(0.016f) }; stage.up(x + 12, y - 300) }
-                else { stage.up(x, y); if (stage.ready) stage.play() }
+                else {
+                    stage.up(x, y)
+                    // Some people press the person, and others press the button.
+                    if (stage.ready && s.asks.isNotEmpty() && random.nextBoolean()) { val who = stage.seatsAt().random(random); stage.poke(who.first, who.second) } else if (stage.ready) stage.play()
+                }
             }
             say("${if (rules.over) "ok  " else "STUCK"} $game, $n players, seed $seed: $drags touches, $yes accepted, $no refused, $misses missed, ${now / 60_000} min")
         }
@@ -158,7 +190,7 @@ class Gallery(private val shelf: Shelf, private val out: File, private val words
         val names = listOf("Alex", "Biscuit", "Mabel", "Gravy", "Dodger", "Nettle", "Otis", "Pickle").take(players)
         val words = if (game == Game.TASTE) words() else Words()
         val rules = Rules.of(game, names, game.house.filter { it.usual }.toSet(), Random(seed), words)
-        val seats = names.mapIndexed { i, s -> Seat("$i", s, bot = i % 3 != 0, place = i) }
+        val seats = names.mapIndexed { i, s -> Seat("$i", s, bot = guises[i].who == Guise.ROBOT, place = i, guise = guises[i]) }
         val stage = Stage(shelf, 1.75f)
         stage.dress(Style.of(look, shelf))
         stage.size(w.toFloat(), h.toFloat(), 42f, 42f)
@@ -181,13 +213,14 @@ class Gallery(private val shelf: Shelf, private val out: File, private val words
             if (changed) {
                 val seen = rules.beats.map { it.fx.name }
                 val show = rules.show(0)
-                val state = buildList { if (show.turn == 0 && !show.over) add("MINE"); if (show.over) add("OVER"); if (show.answers.any { it.cards.any { c -> c.face != Face.Back } } && show.answers.none { it.won }) add("ANSWERS"); if (show.places[0].hand.size > 13) add("BIG"); if (show.places[0].hand.isEmpty() && show.places[0].up.isNotEmpty()) add("FRONT") }
+                val state = buildList { if (show.turn == 0 && !show.over) add("MINE"); if (show.turn == 0 && show.pile.isNotEmpty() && show.game == Game.SEVENS && show.pile.size > 22) add("LATE"); if (show.game == Game.TASTE && show.turn == 0) add(if (show.judging) "JUDGING" else "JUDGE"); if (show.places[0].mark == app.ludus.core.Mark.OUT && !show.over) add("GONE"); if (show.over) add("OVER"); if (show.answers.any { it.cards.any { c -> c.face != Face.Back } } && show.answers.none { it.won }) add("ANSWERS"); if (show.places[0].hand.size > 13) add("BIG"); if (show.places[0].hand.isEmpty() && show.places[0].up.isNotEmpty()) add("FRONT") }
                 tell()
-                if (wait < 0) (seen + state).firstOrNull { it in moments }?.let { name = it; moments.remove(it); wait = when (it) { "BURN" -> 0.42f; "BOOM" -> 0.22f; "OVER" -> 2.2f; "DEAL" -> 0.35f; "PLAY" -> 0.1f; "MINE", "BIG", "FRONT" -> 0.9f; "ANSWERS" -> 7f; "LIAR", "HONEST", "SNAP", "CHAOS", "REVOLT", "PICKED" -> 0.5f; else -> 0.4f } }
+                if (wait < 0) (seen + state).firstOrNull { it in moments }?.let { name = it; moments.remove(it); wait = when (it) { "BURN" -> 0.42f; "BOOM" -> 0.22f; "OVER" -> 2.2f; "DEAL" -> 0.35f; "PLAY" -> 0.1f; "MINE", "BIG", "FRONT" -> 0.9f; "ANSWERS" -> 7f; "JUDGE" -> 0.5f; "JUDGING" -> 2.2f; "LIAR", "HONEST", "SNAP", "CHAOS", "REVOLT", "PICKED" -> 0.5f; else -> 0.4f } }
             }
             stage.step(0.02f)
             if (wait >= 0) {
                 wait -= 0.02f
+                if (name == "GONE" && wait > 0 && wait < 0.36f) { stage.cheer("0", (wait * 50).toInt() % 22, 1); stage.cheer("2", 3, 2) }
                 if (wait < 0) { save("$game-$look-$name", picture(w, h) { stage.draw(it) }); say("$game $look $name line='${rules.show(0).line}'"); if (++shot > 0 && moments.isEmpty()) return }
             }
             if (rules.over && wait < 0) { say("$game $look never saw $moments"); return }

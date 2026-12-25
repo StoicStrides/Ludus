@@ -29,7 +29,7 @@ value class Face(val code: Int) {
     /** How it's read out by a screen reader. */
     val spoken: String get() = when (pack) {
         Pack.BACK -> "face-down card"
-        Pack.PLAIN -> "${rankName(rank)} of ${suit.name.lowercase()}"
+        Pack.PLAIN -> if (rank == JOKER) "joker" else "${rankName(rank)} of ${suit.name.lowercase()}"
         Pack.RIOT -> when (what) {
             Riot.WILD -> "wild"
             Riot.FOUR -> "wild, take four"
@@ -49,7 +49,11 @@ value class Face(val code: Int) {
         val COLOURS = listOf("red", "yellow", "green", "blue", "wild")
         const val WILD_COLOUR = 4
 
-        fun rankName(rank: Int) = when (rank) { 14 -> "ace"; 13 -> "king"; 12 -> "queen"; 11 -> "jack"; else -> "$rank" }
+        /** Comes after the ace, and only turns up in Old Maid. */
+        const val JOKER = 15
+        val Joker = plain(JOKER, Suit.SPADES)
+
+        fun rankName(rank: Int) = when (rank) { JOKER -> "joker"; 14 -> "ace"; 13 -> "king"; 12 -> "queen"; 11 -> "jack"; else -> "$rank" }
         fun rankShort(rank: Int) = when (rank) { 14 -> "A"; 13 -> "K"; 12 -> "Q"; 11 -> "J"; else -> "$rank" }
         fun plural(rank: Int, n: Int) = when {
             n == 1 -> if (rank == 14 || rank == 8) "an ${rankName(rank)}" else "a ${rankName(rank)}"

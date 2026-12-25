@@ -7,12 +7,24 @@ import java.io.DataOutputStream
 import java.io.IOException
 
 /** Goes up whenever phones with the old number couldn't follow the new one. */
-const val VERSION = 1
+const val VERSION = 2
 
 enum class Refusal { FULL, DIFFERENT_VERSION, REMOVED, CLOSED }
 
 /** Someone at the table. [place] is which hand they're playing, or -1 if they're watching. */
-data class Seat(val key: String, val name: String, val here: Boolean = true, val bot: Boolean = false, val wins: Int = 0, val place: Int = -1)
+data class Seat(val key: String, val name: String, val here: Boolean = true, val bot: Boolean = false, val wins: Int = 0, val place: Int = -1, val guise: Guise = Guise())
+
+/** Which character someone is, and what colour. Every theme has its own version of each colour. */
+data class Guise(val who: Int = 0, val colour: Int = 0) {
+    val valid: Boolean get() = who in 0 until PEOPLE && colour in COLOURS.indices
+
+    companion object {
+        /** How many characters there are to choose from. The one after them is kept for the computers. */
+        const val PEOPLE = 16
+        const val ROBOT = PEOPLE
+        val COLOURS = listOf("red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "brown", "grey", "lime", "navy")
+    }
+}
 
 /** Something thrown across the table for fun. */
 data class Toss(val from: String, val to: String, val what: Int)
@@ -35,10 +47,23 @@ data class View(
     fun seat(place: Int): Seat? = seats.firstOrNull { it.place == place && place >= 0 }
 }
 
-/** What phones say to each other. */
+/**
+ * What phones say to each other. A Hello always starts with the version and the build, and [Other], [Want] and [Piece] must
+ * never change, because they're how a phone with an old version gets a new one.
+ */
 sealed interface Message {
     // From a guest.
-    data class Hello(val version: Int, val id: String, val name: String) : Message
+    data class Hello(val version: Int, val id: String, val name: String, val guise: Guise = Guise(), val build: Int = 0) : Message
+    data class Dress(val guise: Guise) : Message
+    /** The Poor Taste cards that this player wrote, one on each line, for the host to mix in. */
+    data class Cards(val lines: List<String>) : Message
+
+    // From either.
+    /** Which build of Ludus the host has, and how big it is, for a guest that has a different one. */
+    data class Other(val build: Int, val size: Int) : Message
+    /** Asks for part of the other phone's copy of Ludus. */
+    data class Want(val from: Int, val length: Int) : Message
+    class Piece(val from: Int, val bytes: ByteArray) : Message
     data class Play(val act: Act) : Message
     data class Throw(val to: String, val what: Int) : Message
     data class Pong(val stamp: Long) : Message
@@ -47,6 +72,12 @@ sealed interface Message {
     data class Table(val view: View) : Message
     data class Ping(val stamp: Long) : Message
     data class No(val why: Refusal) : Message
+
+    /**
+     * Somebody making a scene, [n] times over. It's kept apart from the table, and tiny, because people will hammer it.
+     * Guests send it to the host, who tells everyone else.
+     */
+    data class Cheer(val from: String, val what: Int, val n: Int) : Message
 
     fun bytes(): ByteArray = ByteArrayOutputStream().also { DataOutputStream(it).put(this) }.toByteArray()
 
@@ -62,7 +93,13 @@ sealed interface Message {
 
 private fun DataOutputStream.put(m: Message) {
     when (m) {
-        is Message.Hello -> { writeByte(1); writeInt(m.version); writeUTF(m.id); writeUTF(m.name) }
+        is Message.Hello -> { writeByte(1); writeInt(m.version); writeInt(m.build); writeUTF(m.id); writeUTF(m.name); put(m.guise) }
+        is Message.Other -> { writeByte(20); writeInt(m.build); writeInt(m.size) }
+        is Message.Want -> { writeByte(21); writeInt(m.from); writeInt(m.length) }
+        is Message.Piece -> { writeByte(22); writeInt(m.from); writeInt(m.bytes.size); write(m.bytes) }
+        is Message.Cards -> { writeByte(10); each(m.lines) { writeUTF(it) } }
+        is Message.Dress -> { writeByte(8); put(m.guise) }
+        is Message.Cheer -> { writeByte(9); writeUTF(m.from); writeByte(m.what); writeByte(m.n) }
         is Message.Play -> { writeByte(2); writeByte(m.act.what.ordinal); put(m.act.cards); writeInt(m.act.choice) }
         is Message.Throw -> { writeByte(3); writeUTF(m.to); writeByte(m.what) }
         is Message.Pong -> { writeByte(4); writeLong(m.stamp) }
@@ -75,17 +112,28 @@ private fun DataOutputStream.put(m: Message) {
 private fun DataInputStream.message(): Message = when (val type = readByte().toInt()) {
     1 -> {
         val version = readInt()
+        // The very first version didn't say which build it was.
+        val build = if (version == 1) 0 else readInt()
         // Another version may say the rest differently, and it's about to be turned away.
-        if (version != VERSION) Message.Hello(version, "", "") else Message.Hello(version, readUTF(), readUTF())
+        if (version != VERSION) Message.Hello(version, "", "", build = build) else Message.Hello(version, readUTF(), readUTF(), guise(), build)
     }
     2 -> Message.Play(Act(Do.entries[readByte().toInt()], ints(), readInt()))
     3 -> Message.Throw(readUTF(), readUnsignedByte())
     4 -> Message.Pong(readLong())
     5 -> Message.Table(view())
     6 -> Message.Ping(readLong())
+    20 -> Message.Other(readInt(), readInt())
+    21 -> Message.Want(readInt(), readInt())
+    22 -> Message.Piece(readInt(), ByteArray(readInt().also { if (it !in 0..Update.PIECE) throw IOException("too much") }).also(::readFully))
+    8 -> Message.Dress(guise())
+    10 -> Message.Cards(each { readUTF() })
+    9 -> Message.Cheer(readUTF(), readUnsignedByte(), readUnsignedByte())
     7 -> Message.No(Refusal.entries[readByte().toInt()])
     else -> throw IOException("unknown message $type")
 }
+
+private fun DataOutputStream.put(g: Guise) { writeByte(g.who); writeByte(g.colour) }
+private fun DataInputStream.guise() = Guise(readUnsignedByte(), readUnsignedByte())
 
 private fun DataOutputStream.put(those: Collection<Int>) { writeShort(those.size); those.forEach(::writeShort) }
 private fun DataInputStream.ints() = List(count()) { readShort().toInt() }
@@ -99,7 +147,7 @@ private fun DataInputStream.cards() = each { Card(readShort().toInt(), Face(read
 
 private fun DataOutputStream.put(v: View) {
     writeByte(v.number); writeUTF(v.you); writeUTF(v.host)
-    each(v.seats) { writeUTF(it.key); writeUTF(it.name); writeBoolean(it.here); writeBoolean(it.bot); writeShort(it.wins); writeByte(it.place) }
+    each(v.seats) { writeUTF(it.key); writeUTF(it.name); writeBoolean(it.here); writeBoolean(it.bot); writeShort(it.wins); writeByte(it.place); put(it.guise) }
     writeByte(v.game.ordinal)
     each(v.house) { writeByte(it.ordinal) }
     each(v.beats) { writeByte(it.fx.ordinal); writeByte(it.who); writeInt(it.whom); writeInt(it.n) }
@@ -110,7 +158,7 @@ private fun DataOutputStream.put(v: View) {
 
 private fun DataInputStream.view() = View(
     number = readUnsignedByte(), you = readUTF(), host = readUTF(),
-    seats = each { Seat(readUTF(), readUTF(), readBoolean(), readBoolean(), readShort().toInt(), readByte().toInt()) },
+    seats = each { Seat(readUTF(), readUTF(), readBoolean(), readBoolean(), readShort().toInt(), readByte().toInt(), guise()) },
     game = Game.entries[readByte().toInt()],
     house = each { House.entries[readByte().toInt()] }.toSet(),
     beats = each { Beat(Fx.entries[readByte().toInt()], readByte().toInt(), readInt(), readInt()) },
@@ -126,10 +174,10 @@ private fun DataOutputStream.put(s: Show) {
     writeByte(s.need); writeByte(s.together.ordinal)
     each(s.buttons) { writeByte(it.act.ordinal); writeUTF(it.label); writeBoolean(it.hot) }
     writeByte(s.play.ordinal); writeByte(s.colour); writeByte(s.claim); put(s.claims); writeShort(s.owed)
-    writeByte(s.heat); writeByte(s.fuse); writeBoolean(s.revolt)
+    writeByte(s.heat); writeByte(s.fuse); writeByte(s.target); writeShort(s.pointing); writeByte(s.spoons); writeBoolean(s.revolt)
     each(s.texts.entries) { writeShort(it.key); writeUTF(it.value) }
     each(s.answers) { cards(it.cards); writeByte(it.who); writeBoolean(it.won) }
-    writeUTF(s.line); writeLong(s.endsIn); writeInt(s.round); put(s.ranking)
+    writeUTF(s.line); writeLong(s.endsIn); writeInt(s.round); put(s.ranking); writeBoolean(s.judging)
 }
 
 private fun DataInputStream.show() = Show(
@@ -140,8 +188,8 @@ private fun DataInputStream.show() = Show(
     need = readByte().toInt(), together = Together.entries[readByte().toInt()],
     buttons = each { Button(Do.entries[readByte().toInt()], readUTF(), readBoolean()) },
     play = Do.entries[readByte().toInt()], colour = readByte().toInt(), claim = readByte().toInt(), claims = ints(), owed = readShort().toInt(),
-    heat = readByte().toInt(), fuse = readByte().toInt(), revolt = readBoolean(),
+    heat = readByte().toInt(), fuse = readByte().toInt(), target = readByte().toInt(), pointing = readShort().toInt(), spoons = readByte().toInt(), revolt = readBoolean(),
     texts = each { readShort().toInt() to readUTF() }.toMap(),
     answers = each { Answer(cards(), readByte().toInt(), readBoolean()) },
-    line = readUTF(), endsIn = readLong(), round = readInt(), ranking = ints(),
+    line = readUTF(), endsIn = readLong(), round = readInt(), ranking = ints(), judging = readBoolean(),
 )

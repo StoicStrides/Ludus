@@ -45,6 +45,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -96,7 +98,7 @@ enum class Kind { MAIN, QUIET, HOT }
 
 /** What a button is made of: card, plastic, glass tubing or brass. */
 private fun DrawScope.plate(s: Style, kind: Kind, sunk: Float) {
-    val r = when (s.look) { Look.CLASSIC -> 9.dp; Look.LIVELY -> 18.dp; Look.NEON -> 12.dp; Look.PUB -> 5.dp }.toPx()
+    val r = when (s.look) { Look.CLASSIC -> 9.dp; Look.LIVELY -> 18.dp; Look.NEON -> 12.dp; Look.PUB -> 5.dp; Look.CASINO -> 3.dp; Look.DOODLE -> 12.dp; Look.PIXEL -> 0.dp; Look.FESTIVE -> 14.dp }.toPx()
     val round = CornerRadius(r)
     val fill = when (kind) { Kind.MAIN -> s.accent; Kind.HOT -> if (s.look == Look.NEON) s.accent else s.bad; Kind.QUIET -> s.panel }.c()
     when (s.look) {
@@ -125,7 +127,50 @@ private fun DrawScope.plate(s: Style, kind: Kind, sunk: Float) {
             val i = 3.dp.toPx()
             drawRoundRect((if (kind == Kind.QUIET) s.accent.c() else Color.Black).copy(alpha = 0.55f), Offset(i, i), Size(size.width - 2 * i, size.height - 2 * i), CornerRadius(r * 0.7f), style = Stroke(1.dp.toPx()))
         }
+        Look.CASINO -> {
+            val f = fillInt(s, kind); val white = android.graphics.Color.WHITE; val black = android.graphics.Color.BLACK
+            drawRoundRect(Color.Black.copy(alpha = 0.5f), Offset(0f, 3.dp.toPx() * (1 - sunk)), size, round)
+            // The light runs across it as if it were turning over.
+            drawRoundRect(if (kind == Kind.QUIET) Brush.verticalGradient(listOf(fill, fill)) else Brush.linearGradient(listOf(blend(f, black, 0.2f).c(), blend(f, white, 0.35f).c(), fill, blend(f, black, 0.25f).c()), Offset.Zero, Offset(size.width, size.height)), cornerRadius = round)
+            val line = if (kind == Kind.QUIET) s.accent.c() else Color.Black.copy(alpha = 0.55f)
+            for ((i, w) in listOf(0.dp to 1.2.dp, 4.dp to 0.8.dp)) { val o = i.toPx(); drawRoundRect(line, Offset(o, o), Size(size.width - 2 * o, size.height - 2 * o), round, style = Stroke(w.toPx())) }
+        }
+        Look.DOODLE -> {
+            val slip = 3.dp.toPx() * (1 - sunk)
+            if (kind == Kind.QUIET) drawRoundRect(fill, cornerRadius = round) else { drawRoundRect(Color.White, cornerRadius = round); drawRoundRect(fill.copy(alpha = 0.9f), Offset(slip, slip), Size(size.width - slip, size.height - slip), round) }
+            wobbly(s.line, 1.8f, r)
+        }
+        Look.PIXEL -> {
+            val f = fillInt(s, kind); val u = 3.dp.toPx()
+            notched(s.edge.c(), 0f, u)
+            notched(fill, u, u)
+            // Lit from the top until it's pressed.
+            val top = (if (sunk > 0.5f) blend(f, android.graphics.Color.BLACK, 0.3f) else blend(f, android.graphics.Color.WHITE, 0.45f)).c(); val low = (if (sunk > 0.5f) blend(f, android.graphics.Color.WHITE, 0.3f) else blend(f, android.graphics.Color.BLACK, 0.3f)).c()
+            drawRect(top, Offset(u * 2, u), Size(size.width - u * 4, u)); drawRect(low, Offset(u * 2, size.height - u * 2), Size(size.width - u * 4, u))
+        }
+        Look.FESTIVE -> {
+            drawRoundRect(Color.Black.copy(alpha = 0.35f), Offset(0f, 3.dp.toPx() * (1 - sunk)), size, round)
+            drawRoundRect(fill, cornerRadius = round)
+            // Blanket stitch.
+            val i = 4.dp.toPx()
+            drawRoundRect(Color.White.copy(alpha = if (kind == Kind.QUIET) 0.55f else 0.85f), Offset(i, i), Size(size.width - 2 * i, size.height - 2 * i), CornerRadius(r * 0.7f), style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))))
+        }
     }
+}
+
+/** An outline drawn by hand. */
+private fun DrawScope.wobbly(color: Int, thick: Float, r: Float) = drawIntoCanvas {
+    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        this.color = color; style = android.graphics.Paint.Style.STROKE; strokeWidth = thick.dp.toPx(); strokeCap = android.graphics.Paint.Cap.ROUND
+        pathEffect = android.graphics.ComposePathEffect(android.graphics.CornerPathEffect(8.dp.toPx()), android.graphics.DiscretePathEffect(13.dp.toPx(), 1.3.dp.toPx()))
+    }
+    it.nativeCanvas.drawRoundRect(0f, 0f, size.width, size.height, r, r, p)
+}
+
+/** A box with a square bitten out of each corner. */
+private fun DrawScope.notched(color: Color, inset: Float, bite: Float) {
+    drawRect(color, Offset(inset + bite, inset), Size(size.width - 2 * (inset + bite), size.height - 2 * inset))
+    drawRect(color, Offset(inset, inset + bite), Size(size.width - 2 * inset, size.height - 2 * (inset + bite)))
 }
 
 private fun fillInt(s: Style, kind: Kind) = when (kind) { Kind.MAIN -> s.accent; Kind.HOT -> if (s.look == Look.NEON) s.accent else s.bad; Kind.QUIET -> s.panel }
@@ -163,13 +208,17 @@ fun Panel(modifier: Modifier = Modifier, gap: Dp = 10.dp, content: @Composable C
     val s = LocalStyle.current
     Column(
         modifier.drawBehind {
-            val r = CornerRadius(when (s.look) { Look.CLASSIC -> 8.dp; Look.LIVELY -> 24.dp; Look.NEON -> 14.dp; Look.PUB -> 4.dp }.toPx())
-            drawRoundRect(s.panel.c().copy(alpha = 0.97f), cornerRadius = r)
+            val r = CornerRadius(when (s.look) { Look.CLASSIC -> 8.dp; Look.LIVELY -> 24.dp; Look.NEON -> 14.dp; Look.PUB -> 4.dp; Look.CASINO -> 2.dp; Look.DOODLE -> 14.dp; Look.PIXEL -> 0.dp; Look.FESTIVE -> 16.dp }.toPx())
+            if (s.look != Look.PIXEL) drawRoundRect(s.panel.c().copy(alpha = 0.97f), cornerRadius = r)
             when (s.look) {
                 Look.CLASSIC -> drawRoundRect(Color.White.copy(alpha = 0.35f), cornerRadius = r, style = Stroke(1.dp.toPx()))
                 Look.LIVELY -> drawRoundRect(CardArt.INK.c(), cornerRadius = r, style = Stroke(2.5.dp.toPx()))
                 Look.NEON -> drawRoundRect(s.suits[3].c().copy(alpha = 0.7f), cornerRadius = r, style = Stroke(1.4.dp.toPx()))
                 Look.PUB -> { drawRoundRect(s.accent.c().copy(alpha = 0.6f), cornerRadius = r, style = Stroke(1.dp.toPx())); val i = 4.dp.toPx(); drawRoundRect(s.accent.c().copy(alpha = 0.3f), Offset(i, i), Size(size.width - 2 * i, size.height - 2 * i), r, style = Stroke(1.dp.toPx())) }
+                Look.CASINO -> for ((k, w) in listOf(0.dp to 1.4.dp, 5.dp to 0.8.dp)) { val i = k.toPx(); drawRoundRect(s.accent.c().copy(alpha = 0.8f), Offset(i, i), Size(size.width - 2 * i, size.height - 2 * i), r, style = Stroke(w.toPx())) }
+                Look.DOODLE -> wobbly(s.line, 1.8f, r.x)
+                Look.PIXEL -> { val u = 3.dp.toPx(); notched(s.chalk.c(), 0f, u); notched(s.panel.c(), u, u) }
+                Look.FESTIVE -> { val i = 5.dp.toPx(); drawRoundRect(s.good.c().copy(alpha = 0.7f), Offset(i, i), Size(size.width - 2 * i, size.height - 2 * i), r, style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 6.dp.toPx())))) }
             }
         }.padding(18.dp),
         Arrangement.spacedBy(gap), content = content,

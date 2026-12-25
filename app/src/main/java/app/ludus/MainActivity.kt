@@ -6,18 +6,29 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
 
 class MainActivity : ComponentActivity() {
     private val model by viewModels<LudusModel>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // White icons in the status bar, because every table is dark enough for them.
-        val clear = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        enableEdgeToEdge(clear, clear)
+        enableEdgeToEdge(DARK, DARK)
         // What shows behind everything while the first picture is being drawn.
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Style.of(model.choices.look, Shelf(this)).deep))
-        setContent { Dressed(model.choices.look) { LudusApp(model) } }
+        setContent {
+            Dressed(model.choices.look) {
+                // Every table's dark enough for white icons in the status bar, except the one that's drawn on paper.
+                val pale = LocalStyle.current.pale
+                LaunchedEffect(pale) { val bars = if (pale) PALE else DARK; enableEdgeToEdge(bars, bars) }
+                LudusApp(model)
+            }
+        }
+    }
+
+    private companion object {
+        val DARK = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        val PALE = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.BLACK)
     }
 
     override fun onStart() { super.onStart(); model.pause(false) }

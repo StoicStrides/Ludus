@@ -25,6 +25,8 @@ val checkPermissions = tasks.register("checkPermissions") {
         val allowed = setOf(
             "android.permission.BLUETOOTH_ADVERTISE", "android.permission.BLUETOOTH_CONNECT", "android.permission.BLUETOOTH_SCAN",
             "android.permission.VIBRATE",
+            // For passing new versions from phone to phone. It opens Android's own installer, which always asks.
+            "android.permission.REQUEST_INSTALL_PACKAGES",
             // Android's own toolkit declares this one for the app's private use. It gives access to nothing.
             "app.ludus.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
         )

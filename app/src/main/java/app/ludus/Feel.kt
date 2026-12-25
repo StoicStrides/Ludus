@@ -108,6 +108,7 @@ object Feel {
     /** A card landing on the pile. Yours are firmer than other people's. */
     fun land(mine: Boolean) { send(if (mine) MEDIUM else SMALL, 0, P(THUD, if (mine) 0.75f else 0.28f), P(TICK, if (mine) 0.4f else 0.15f, 12)); play(Noise.CARD, if (mine) 1f else 0.7f) }
     fun deal() { send(SMALL, 0, P(TICK, 0.35f)); play(Noise.SWISH, 0.4f) }
+    fun spoon() { send(MEDIUM, 0, P(CLICK, 0.8f), P(TICK, 0.5f, 30)); play(Noise.SPOON, 0.8f) }
     fun yourGo() { send(MEDIUM, 0, P(TICK, 0.5f), P(CLICK, 0.65f, 70)); play(Noise.TURN, 0.45f) }
     fun shuffle() { send(MEDIUM, 420, *Array(9) { P(TICK, 0.2f + it * 0.07f, 26) }); play(Noise.SHUFFLE, 0.8f) }
 
@@ -144,9 +145,27 @@ object Feel {
     fun lose() { send(BIG, 500, P(FALL, 1f), P(THUD, 0.8f, 100)); play(Noise.LOSE, 0.8f) }
     fun bounce() { send(SMALL, 0, P(TICK, 0.25f)) }
 
+    /** Someone's finger has stopped on one of your cards. Nobody else can hear it. */
+    fun touched() = send(MEDIUM, 0, P(LOW, 0.8f), P(TICK, 0.8f, 30))
+    /** You've picked up the joker, and mustn't let on. */
+    fun secret() = send(BIG, 700, P(THUD, 1f), P(FALL, 1f, 60), P(THUD, 0.8f, 160), P(THUD, 0.6f, 160))
+    fun relief() = send(TWICE, 300, P(RISE, 0.5f), P(TICK, 0.7f, 40), P(TICK, 0.5f, 70))
+    /** Order! Order! */
+    fun gavel() { send(BIG, 700, P(THUD, 1f), P(CLICK, 1f), P(THUD, 1f, 240), P(CLICK, 1f)); play(Noise.GAVEL, 1f) }
+
+    private var cheeredAt = 0L
+    /** Making a scene. Your own you can feel, and a lot of them at once only sound like a lot. */
+    fun cheer(noise: Noise?, mine: Boolean, big: Boolean) {
+        if (big) send(BIG, 200, P(THUD, 1f), P(CLICK, 0.9f, 30)) else if (mine) send(SMALL, 0, P(TICK, 0.7f))
+        val now = SystemClock.uptimeMillis()
+        if (noise == null || !big && now - cheeredAt < 85) return
+        cheeredAt = now
+        play(noise, if (big) 1f else if (mine) 0.75f else 0.55f)
+    }
+
     // --- Sounds, made here rather than kept as files ---
 
-    enum class Noise { RIFFLE, SWISH, CARD, SHUFFLE, NOPE, TURN, FIRE, UP, DOWN, ZAP, SHOUT, ROLL, GUILTY, DING, BOOM, SPLASH, SPLAT, SLAM, WIN, LOSE }
+    enum class Noise { RIFFLE, SWISH, CARD, SHUFFLE, NOPE, TURN, FIRE, UP, DOWN, ZAP, SHOUT, ROLL, GUILTY, DING, BOOM, SPLASH, SPLAT, SLAM, WIN, LOSE, GAVEL, HAHA, BONE, HONK, BOING, SOB, WHOOSH, CLAP, CLUCK, FART, HORN, WOMP, SNORE, KISS, SPOON }
 
     private const val RATE = 32_000
     private val waves = HashMap<Noise, ShortArray>()
@@ -166,7 +185,7 @@ object Feel {
                     .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size * 2).build()
                 track.write(pcm, 0, pcm.size)
                 // No two cards ever sound quite the same.
-                if (noise == Noise.CARD || noise == Noise.RIFFLE || noise == Noise.SWISH) track.playbackRate = (RATE * (0.9f + Random.nextFloat() * 0.22f)).toInt()
+                if (noise == Noise.CARD || noise == Noise.RIFFLE || noise == Noise.SWISH || noise >= Noise.HAHA && noise <= Noise.SNORE) track.playbackRate = (RATE * (0.9f + Random.nextFloat() * 0.22f)).toInt()
                 track.setVolume(volume)
                 track.play()
                 playing++
@@ -220,20 +239,61 @@ object Feel {
         }
     }
 
+    /** A note with a mouth round it, more or less: buzzing, with one part of it louder than the rest. */
+    private fun Mix.voice(at: Int, ms: Int, from: Float, to: Float, volume: Float, open: Float, wobble: Float = 0f) {
+        var turn = 0f; var y1 = 0f; var y2 = 0f
+        val n = RATE * ms / 1000
+        val r = exp(-PI.toFloat() * 170f / RATE); val c = 2 * r * kotlin.math.cos(2 * PI.toFloat() * open / RATE)
+        for (i in 0 until n) {
+            val k = RATE * at / 1000 + i
+            if (k >= wave.size) break
+            val t = i / n.toFloat()
+            turn = (turn + from * (to / from).pow(t) * (1 + wobble * sin(i * 34f / RATE)) / RATE) % 1f
+            val buzz = turn * 2 - 1
+            val y = buzz * (1 - r) * 1.6f + c * y1 - r * r * y2
+            y2 = y1; y1 = y
+            wave[k] += (y * 0.7f + buzz * 0.22f) * volume * (i / (0.012f * RATE)).coerceAtMost(1f) * ((1 - t) * 7).coerceAtMost(1f)
+        }
+    }
+
+    /** Something flapping, unevenly. */
+    private fun Mix.rasp(at: Int, ms: Int, from: Float, to: Float, volume: Float, open: Float = 520f) {
+        val random = Random(3); var turn = 0f; var a = 0f; var b = 0f; var rate = 1f
+        val n = RATE * ms / 1000
+        for (i in 0 until n) {
+            val k = RATE * at / 1000 + i
+            if (k >= wave.size) break
+            val t = i / n.toFloat()
+            val step = from * (to / from).pow(t) * rate / RATE
+            if (turn + step >= 1f) rate = 0.72f + random.nextFloat() * 0.6f
+            turn = (turn + step) % 1f
+            val x = (if (turn < 0.42f) 1f else -0.6f) + (random.nextFloat() - 0.5f) * 0.7f
+            a += (x - a) * (1 - exp(-2 * PI.toFloat() * open / RATE)); b += (a - b) * (1 - exp(-2 * PI.toFloat() * 70f / RATE))
+            wave[k] += (a - b) * volume * (i / (0.01f * RATE)).coerceAtMost(1f) * ((1 - t) * 6).coerceAtMost(1f)
+        }
+    }
+
     private fun mix(ms: Int, what: Mix.() -> Unit) = Mix(ms).apply(what).wave
 
     /** Paper for Classic, squeaks for Personality, circuits for Neon, and oak and brass for the pub. */
     fun make(noise: Noise, look: Look): FloatArray {
         val toy = look == Look.LIVELY
         val neon = look == Look.NEON
-        val pub = look == Look.PUB
-        val edge = if (neon) 0.9f else if (toy) 0.15f else 0.05f
+        val pub = look == Look.PUB || look == Look.CASINO
+        val dots = look == Look.PIXEL
+        val snow = look == Look.FESTIVE
+        val biro = look == Look.DOODLE
+        val edge = if (dots) 1.2f else if (neon) 0.9f else if (toy) 0.15f else 0.05f
         return when (noise) {
             Noise.RIFFLE -> mix(28) { hiss(0, 24, 2_500f, 9_000f, 0.8f, 7f); if (neon) note(0, 22, 1_800f, 2_300f, 0.12f, edge = 0.6f) }
             Noise.SWISH -> mix(130) { hiss(0, 120, 900f, 2_500f, 1.2f, 3f, 0.03f, toHigh = 7_000f); if (neon) note(0, 90, 500f, 1_500f, 0.07f, edge = 0.8f) }
             Noise.CARD -> when {
                 toy -> mix(150) { hiss(0, 40, 600f, 5_000f, 0.7f, 8f); note(0, 90, 420f, 640f, 0.34f, 5f) }
                 neon -> mix(140) { note(0, 110, 880f, 330f, 0.26f, 6f, 0.9f); hiss(0, 30, 1_500f, 9_000f, 0.5f, 8f) }
+                dots -> mix(90) { note(0, 40, 620f, 620f, 0.2f, 1f, 1.2f); note(40, 45, 310f, 310f, 0.2f, 2f, 1.2f) }
+                snow -> mix(260) { hiss(0, 70, 300f, 2_200f, 1f, 7f); for (k in 0..1) note(20 + k * 45, 190, 2_350f + k * 420f, volume = 0.07f, fade = 6f) }
+                biro -> mix(130) { hiss(0, 110, 1_800f, 6_500f, 0.9f, 3f, grain = 0.5f); note(0, 40, 180f, 130f, 0.3f, 9f) }
+                look == Look.CASINO -> mix(150) { hiss(0, 55, 600f, 5_600f, 1f, 8f); for (k in 0..1) note(30 + k * 28, 80, 2_900f - k * 500f, volume = 0.09f, fade = 9f) }
                 pub -> mix(170) { note(0, 130, 150f, 95f, 0.8f, 9f); hiss(0, 45, 300f, 3_200f, 0.9f, 8f) }
                 else -> mix(110) { hiss(0, 60, 500f, 5_200f, 1.1f, 9f); note(0, 60, 210f, 140f, 0.35f, 9f) }
             }
@@ -274,6 +334,21 @@ object Feel {
                 note(420, 950, 784f, volume = 0.16f, fade = 3f, edge = edge); note(420, 950, 262f, volume = 0.24f, fade = 3f, edge = edge)
             }
             Noise.LOSE -> mix(1_000) { for ((i, f) in listOf(392f, 370f, 349f).withIndex()) note(i * 170, 180, f, volume = 0.28f, fade = 2f, edge = edge + 0.4f); note(510, 460, 330f, 220f, 0.3f, 2f, edge + 0.4f, 0.04f) }
+            Noise.GAVEL -> mix(900) { for (at in listOf(0, 265)) { note(at, 160, 230f, 120f, 1f, 9f); note(at, 90, 780f, 640f, 0.4f, 10f); hiss(at, 60, 400f, 4_500f, 1.2f, 8f); hiss(at + 40, 500, 200f, 900f, 0.25f, 5f) } }
+            Noise.SPOON -> mix(700) { for ((k, f) in listOf(2_100f, 3_370f, 5_240f).withIndex()) note(0, 640 - k * 140, f, volume = 0.24f - k * 0.06f, fade = 6f); hiss(0, 25, 2_000f, 9_000f, 0.7f, 8f) }
+            Noise.HAHA -> mix(560) { repeat(4) { k -> voice(k * 125, 95, 390f - k * 32, 300f - k * 25, 0.5f, 900f); hiss(k * 125, 40, 1_200f, 4_000f, 0.25f, 5f) } }
+            Noise.BONE -> mix(330) { for ((k, f) in listOf(880f, 740f, 988f).withIndex()) { note(k * 75, 90, f, volume = 0.4f, fade = 11f); hiss(k * 75, 20, 1_500f, 6_000f, 0.5f, 9f) } }
+            Noise.HONK -> mix(420) { voice(0, 150, 440f, 415f, 0.55f, 1_100f); voice(190, 200, 370f, 330f, 0.55f, 950f) }
+            Noise.BOING -> mix(420) { note(0, 400, 170f, 420f, 0.5f, 3f, 0.3f, 0.35f) }
+            Noise.SOB -> mix(720) { for (k in 0..2) voice(k * 220, 200, 620f - k * 60, 390f - k * 40, 0.42f, 1_300f) }
+            Noise.WHOOSH -> mix(420) { hiss(0, 400, 200f, 900f, 1.6f, 2.5f, 0.12f, toHigh = 4_200f) }
+            Noise.CLAP -> mix(330) { for (k in 0..5) hiss(k * 47 + k % 2 * 9, 34, 900f, 4_200f, 1.3f, 9f, 0.0005f) }
+            Noise.CLUCK -> mix(560) { for (k in 0..2) voice(k * 105, 55, 520f, 690f, 0.42f, 1_700f); voice(325, 215, 610f, 980f, 0.6f, 1_900f) }
+            Noise.FART -> mix(620) { rasp(0, 590, 118f, 62f, 1f) }
+            Noise.HORN -> mix(900) { for ((at, ms) in listOf(0 to 120, 150 to 120, 300 to 560)) for (f in listOf(466f, 587f, 699f)) note(at, ms, f, f * 0.985f, 0.26f, 0.5f, 1.6f) }
+            Noise.WOMP -> mix(1_250) { for ((k, f) in listOf(311f, 294f, 277f, 262f).withIndex()) voice(k * 215, if (k == 3) 560 else 190, f, if (k == 3) f * 0.8f else f * 0.97f, 0.55f, 900f, if (k == 3) 0.05f else 0f) }
+            Noise.SNORE -> mix(1_050) { rasp(0, 520, 62f, 74f, 0.7f, 900f); hiss(560, 460, 900f, 2_600f, 0.5f, 2.5f, 0.12f) }
+            Noise.KISS -> mix(190) { hiss(0, 90, 1_400f, 2_600f, 0.7f, 2f, 0.05f, toHigh = 6_500f); note(80, 90, 900f, 1_900f, 0.3f, 6f) }
         }
     }
 }
