@@ -53,10 +53,10 @@ class PartyCheck : Activity() {
     /** Joins a table whose host has [file], gets it across with a dropped connection in the middle, and hands it to Android. */
     private fun update(file: java.io.File) {
         val new = packageManager.getPackageArchiveInfo(file.path, 0)!!
-        val app = file.readBytes()
+        val apk = file.readBytes()
         val radio = Phone()
         var hosted: app.ludus.core.Host? = null
-        val copy = app.ludus.core.Copy(new.longVersionCode.toInt(), app.size) { from, n -> app.copyOfRange(from, from + n) }
+        val copy = app.ludus.core.Copy(new.longVersionCode.toInt(), apk.size) { from, n -> apk.copyOfRange(from, from + n) }
         val host = app.ludus.core.Host(42, "host", "Host", android.os.SystemClock::elapsedRealtime, copy = copy) {}
         hosted = host
         host.choose(Game.TASTE, emptySet())
@@ -76,7 +76,7 @@ class PartyCheck : Activity() {
                     links.last().let { runCatching { it.shutdownInput() }; runCatching { it.shutdownOutput() }; it.close() }
                     wait("it carries on after a break", 120, {
                         wait("all of it is here, and it's really ours", 240, {
-                            Log.i("Party", "took ${(System.currentTimeMillis() - began) / 1000} s for ${app.size} bytes")
+                            Log.i("Party", "took ${(System.currentTimeMillis() - began) / 1000} s for ${apk.size} bytes")
                             u.install(this)
                         }) { u.state == Updater.State.READY }
                     }) { u.got > some }

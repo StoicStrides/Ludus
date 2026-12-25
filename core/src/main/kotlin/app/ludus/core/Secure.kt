@@ -126,7 +126,7 @@ class Pipe(
     private val poster = Executors.newSingleThreadExecutor { Thread(it, "ludus-post").apply { isDaemon = true } }
 
     private val lock = ReentrantLock(true)
-    private val sealer = Cipher.getInstance(CIPHER)
+    private val sealer = cipher(sendKey)
     private var plainOut = ByteArray(1024)
     private var sealedOut = ByteArray(1024)
     private var sentFrames = 0L
@@ -188,7 +188,7 @@ class Pipe(
     private fun read() {
         try {
             val inp = DataInputStream(streams.input)
-            val opener = Cipher.getInstance(CIPHER)
+            val opener = cipher(receiveKey)
             var sealed = ByteArray(1024)
             var plain = ByteArray(1024)
             var frames = 0L
@@ -219,6 +219,13 @@ class Pipe(
         runCatching { streams.close() }
         poster.shutdownNow()
         handler.onClosed(this)
+    }
+
+    /** Android looks through everything that could do the job each time a key is set, unless it's been told who's doing it. */
+    private fun cipher(key: SecretKeySpec): Cipher {
+        val any = Cipher.getInstance(CIPHER)
+        any.init(Cipher.ENCRYPT_MODE, key)
+        return Cipher.getInstance(CIPHER, any.provider)
     }
 
     private fun nonce(n: Long) = GCMParameterSpec(128, ByteBuffer.allocate(12).putInt(0).putLong(n).array())
