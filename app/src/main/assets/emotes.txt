@@ -1,0 +1,331 @@
+# Faces
+= HONK
+🤡
+= HAHA
+😂 🤣 😆 😹 😁 😝 😜 🤪 😛
+= HAHA BOUNCE
+😀 😄 🙃 🥳 🤭
+= DING
+😎 😏 😇 🤓 🧐 🤩 😌 😉 🥸 🤠
+= KISS
+😍 🥰 😘 😚 🤗
+= SOB
+😭 😢 🥺 😿 😞 🥲 😩 😫
+= SCREAM SLAM
+😱 🙀 😨 😰 🤯
+= OOH
+😮 😲 😳 🫣 🫢 😬 🤨 🤔 🙄 😑 😐 🫠 🫥
+= SHOUT SLAM
+😡 🤬 😤 👿 😾
+= SPLASH
+🤮 🤢 🤧
+= SNORE
+😴 🥱 😪 🤤
+= NOPE
+🤐 🤫 🫡 😒 🤥 😵 🥴 🥶 🤕 🤒 😷
+= SCREAM RAIN
+🥵
+
+# Rude
+= NOPE
+🖕 🖕🏻 🖕🏽 🖕🏿
+= SPLAT
+💩
+= SPLAT RAIN
+💦 💧
+= BOING BOUNCE
+🍆 🍑 🍌 🌭 🥒 🥖 🥕 🌽 🍈 🍒 🥜
+= BOING
+👅 👄 💋 🫦 👙 🩲 🩳
+= FART
+💨 🚽 🧻 🪠
+= BURP
+🍺
+= OOH
+🔞 😈 🩱
+= NOPE SPIN
+🫃 🤏
+
+# Hands and people
+= CLAP
+👏 🙌 🫶 🤝
+= DING
+👍 👌 🤟 🤘 🤙 ✌️ 🤞 💪 🫰 🫵
+= NOPE
+👎 ✋ 🤚 🙅 🙅‍♂️ 🙅‍♀️
+= BONE SLAM
+👊 ✊ 🤛 🤜
+= OOH
+👋 🙏 🤌 🤷 🤷‍♂️ 🤷‍♀️ 👀 👂 👃 🧠 👁️
+= WOMP
+🤦 🤦‍♂️ 🤦‍♀️
+= TADA BOUNCE
+💃 🕺 👯 🤸 🏃 🧙 🧚 🧜
+= HORN
+👑 🥷 👮 🕵️ 🧛 🧟
+= BADUM
+👶 👵 👴 🧓 🎅 🤶 🧑‍⚖️ 🧑‍🍳
+
+# Animals
+= CLUCK
+🐔 🐓 🐣 🐤 🦃 🦆
+= BARK
+🐶 🐕 🐩 🐺 🦊
+= MEOW
+🐱 🐈 🐈‍⬛ 🦁 🐯
+= MOO
+🐮 🐄 🐂 🐃
+= FART
+🐷 🐖 🦨 🦛
+= HONK
+🦢 🦭
+= SCREAM
+🐐 🐒 🙈 🙉 🙊 🐵 🦍 🦧 🐑
+= SPLAT
+🐌 🐸 🐙 🦑 🪱 🐛
+= SPLASH
+🐟 🐠 🐡 🦈 🐳 🐬 🦞 🦀
+= BOING BOUNCE
+🐰 🐇 🦘 🐹 🐭 🐀 🦔
+= OOH
+🐍 🦎 🐢 🐊 🦖 🦕 🐉 🦥 🦦 🦝
+= TICK
+🐝 🕷️ 🪳 🪰 🦟 🐜
+= TADA
+🦄 🦋 🦚 🦩 🦜 🕊️
+
+# Food and drink
+= GLUG
+🍻 🥂 🍷 🍸 🍹 🥃 🍾 🧃 ☕ 🫖 🥛 🧉
+= POP
+🍕 🍔 🍟 🌮 🌯 🍗 🥩 🥓 🍳 🧀 🥨 🥪 🍝 🍜 🍣 🍤
+= POP BOUNCE
+🍩 🍪 🎂 🧁 🍰 🍫 🍬 🍭 🍦 🍿 🥧
+= SPLAT
+🍅 🥚 🍉 🍓 🍍 🥑 🥔 🧅 🧄 🥦 🫘
+= WHOOSH
+🌶️ 🫕 🥘
+
+# Party
+= TADA BURST
+🎉 🎊 🎁 🪅 🪩 ✨
+= HORN
+📢 📣 📯 🎷 🎸 🥁 🎤 🎹
+= WOMP
+🎺 🎻 🪗
+= POP
+🎈 🎆 🎇 🧨
+= TADA
+🏆 🥇 🏅 🎖️ 🥈 🥉
+= TILL RAIN
+💰 💸 💵 💷 🤑 💎 🪙
+= BADUM
+🃏 🎲 🎯 🎰 🎳 🎮 🕹️ 🎭 🎪 🎬 🎩 🪄
+= HORN BOUNCE
+⚽ 🏀 🏈 🎾 🥊 🏏 🏉
+= TICK
+⏰ ⏳ ⌛ ⏱️
+
+# Christmas
+= SPOON
+🎄 ❄️ ☃️ ⛄ 🔔 🌟
+= SPOON BOUNCE
+🦌 🛷 🧦 🧣 🧤 🕯️ 🪵
+
+# Doom
+= BONE
+💀 ☠️ 🦴 🩻
+= DOOM SLAM
+⚰️ 🪦 👻 👹 👺 👽 👾 🤖 🎃 🗿
+= WHOOSH
+🔥 🌋 ☄️ 🚀 🌪️ 🧯
+= BOOM SLAM
+💥 💣 ⚡ 🌩️
+= SIREN
+🚨 🚑 🚒 🚓 🆘 ⛔ 🚩 ⚠️
+= BUZZER
+❌ 🚫 📉 🛑
+= SPLAT
+🩸 🧟‍♂️ 🔪 🪓 🔨
+
+# Everything else
+= KISS
+❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💖 💘 💝 💕
+= SOB
+💔 ❤️‍🩹
+= WHOOSH
+❤️‍🔥 💯 💫 💢 🌈 ☀️ 🌊 🌝 🌚
+= DING
+💡 ✅ ❓ ❗ 🔑 📌 🧿 🔮
+= HONK
+🚗 🚜 🚲 🛴 🚂 🚁 ✈️ 🛸 ⛵
+= TICK
+🧂 🪑 🧱 🪤 🧲 🧼 🪣 🧹 🛁 📱 🔋 🪫 📎 🧾
+= CRICKETS
+🦗 🍃 🌵 🪨 🧊 🌧️
+
+# Shouts
+= SHOUT
+Hurry up!
+Get in!
+Come on!
+Oi oi!
+Oi!
+Wahey!
+Let’s go!
+Have it!
+Scenes!
+Limbs!
+Oh no
+Oh yes
+What?!
+Mercy!
+Help!
+Send help
+Skill issue
+Sit down
+Stay down
+Too easy
+Lucky!
+Jammy git
+Fluke!
+Rigged!
+Fix!
+Refund!
+VAR!
+Ref!
+Objection!
+Shame!
+Cheat!
+Liar!
+Snake!
+Judas!
+Traitor!
+Grass!
+Betrayal!
+I trusted you
+Revenge!
+This is war
+You’re next
+Watch your back
+Payback time
+Not today
+Read it and weep
+Cry about it
+Who asked?
+Nobody cares
+Big if true
+Citation needed
+That’s illegal
+I’m telling Mum
+Nan would be ashamed
+Not in front of Nan
+Merry Christmas!
+Bah humbug
+Get the beers in
+Down it!
+Your round
+Shots!
+Put the kettle on
+I need a wee
+Wake up!
+Any day now
+Tick tock
+We’ll all be dead soon
+My hair’s going grey
+Still waiting
+Take your time
+Did you die?
+Miss me?
+I’m fine
+This is fine
+Nailed it
+Big brain
+No thoughts
+Genius
+Talent
+Unreal
+Class
+Well played
+Good game
+Love you
+Sorry not sorry
+Plot twist!
+Ta-da!
+Yoink!
+Yeet!
+Nom nom
+Brutal
+Savage
+Awkward
+Steady on
+How rude
+Boring!
+Yawn
+
+# Swearing
+= SHOUT
+Bollocks!
+Fuck off!
+Fuck yes!
+Oh fuck
+For fuck’s sake
+Get fucked
+Fuck this
+Fuck around, find out
+What the fuck
+Piss off
+Sod off
+Bugger off
+Jog on
+Do one
+Up yours
+Eat shit
+Shit!
+Shit the bed
+No shit, Sherlock
+Balls
+Arse
+Bloody hell
+Wank
+Wanker!
+Tosser
+Bellend
+Knobhead
+Dickhead
+Prick
+Twat
+Arsehole
+Bastard!
+Smug bastard
+Lucky bastard
+Absolute shithouse
+You utter weapon
+Cockwomble
+Fannying about
+Shitting myself
+Thick as pigshit
+Kiss my arse
+Lick my balls
+Suck it
+Stick it up your arse
+Bent over and spanked
+That’s what she said
+Phwoar
+Ooh, matron
+Wet wipe
+Pillock
+Numpty
+Muppet
+Plonker
+Melt
+Cheeky sod
+Clown shoes
+Who farted?
+Wasn’t me
+Better out than in
+Tits up
+Pissing it
+Talking out your arse
+You’re shit at this
+And you know you are

@@ -95,6 +95,9 @@ enum class House(val title: String, val says: String, val usual: Boolean) {
 /** Something a player does. What [cards] and [choice] mean depends on [what]. */
 data class Act(val what: Do, val cards: List<Int> = emptyList(), val choice: Int = -1)
 
+/** How many milliseconds somebody has left, and how many they started with. */
+data class Clock(val left: Int, val of: Int)
+
 enum class Do { PLAY, SWAP, READY, TAKE, DRAW, PASS, CALL, LAST, CATCH, SNAP, GIVE, PICK, POINT, GRAB }
 
 /** What else has to be chosen to play a card. */
@@ -110,7 +113,7 @@ enum class Fx {
     DEAL, PLAY, DRAW, TAKE, FLOP, RESET, LOW, GHOST, BURN, SKIP, TURN, WILD, HIT, SWAP, ROTATE, LAST, CAUGHT,
     CLAIM, CALL, LIAR, HONEST, PASS, CLEAR, REVOLT, ROUND, TRIBUTE, FLIP, SNAP, OOPS, SHUFFLE,
     SINGE, DOUSE, SHOVE, PEEK, DOUBLE, CHAOS, BOOM, KEG, REVEAL, PICKED, READY, OUT, WIN, THROW,
-    ASK, HAND, FISH, WISH, BOOK, PAIR, DREW, MOVE, SPOON, GRABBED, SLOWEST,
+    ASK, HAND, FISH, WISH, BOOK, PAIR, DREW, MOVE, SPOON, GRABBED, SLOWEST, LATE,
 }
 
 /** What's written by a player's name. */
@@ -125,6 +128,8 @@ data class Place(
     val stack: Int = 0,
     val score: Int = 0,
     val mark: Mark = Mark.NONE,
+    /** If there's a limit, and the game is waiting for them. */
+    val clock: Clock? = null,
 )
 
 /** One person's answer in Poor Taste. [who] is only known once a favourite has been picked. */

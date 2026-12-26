@@ -23,7 +23,7 @@ class Host(
     private val random: Random = Random.Default,
     guise: Guise = Guise(),
     /** Someone else is making a scene: who, which one, and how many times. */
-    private val onCheer: (String, Int, Int) -> Unit = { _, _, _ -> },
+    private val onCheer: (String, Emote, Int) -> Unit = { _, _, _ -> },
     /** This phone's own copy of Ludus, to give to anyone whose copy is older. */
     private val copy: Copy = Copy(),
     /** Someone has sat down with a newer copy than this phone's. */
@@ -65,6 +65,12 @@ class Host(
         private set
     var house: Set<House> = game.house.filter { it.usual }.toSet()
         private set
+    /** How many seconds everybody gets for each go, or 0 if there's no hurry. */
+    var limit = 0
+        private set
+    /** Whether the cards that can be played are pointed out. */
+    var hints = true
+        private set
     /** Makes the computers think faster, for the tests. */
     var haste = 1.0
 
@@ -96,7 +102,7 @@ class Host(
             is Message.Play -> act(seat, message.act)
             is Message.Cheer -> cheer(seat, message.what, message.n)
             is Message.Dress -> dress(seat, message.guise)
-            is Message.Cards -> seat.words = Words.read(message.lines.asSequence().take(Words.MOST_OWN)).written()
+            is Message.Cards -> seat.words = Words.read(message.lines.asSequence().take(Words.MOST_OWN)).written().copy(seen = Words.seen(message.seen.take(Words.MOST_SEEN)))
             is Message.Throw -> toss(seat.key, message.to, message.what)
             is Message.Pong -> {
                 seat.trips.addLast((now() - message.stamp).coerceAtLeast(0))
@@ -194,8 +200,10 @@ class Host(
 
     // --- Playing ---
 
-    fun choose(game: Game, house: Set<House>) {
+    fun choose(game: Game, house: Set<House>, limit: Int = this.limit, hints: Boolean = this.hints) {
         if (playing) return
+        this.limit = limit.coerceIn(0, MAX_LIMIT)
+        this.hints = hints
         this.game = game
         this.house = house.filter { it in game.house }.toSet()
         tell()
@@ -211,13 +219,10 @@ class Host(
         crowned = false
         thought = -1
         val all = if (game == Game.TASTE) order.fold(words) { sum, seat -> sum + seat.words } else words
-        rules = Rules.of(game, order.map { it.name }, house, random, all).also { it.begin(now()) }
+        rules = Rules.of(game, order.map { it.name }, house, random, all).also { it.limit = limit * 1_000L; it.hints = hints; it.begin(now()) }
         tell()
         return true
     }
-
-    /** The Poor Taste cards that have come up in this game, as [Words.mark]s. */
-    val used: Set<Int> get() = (rules as? Taste)?.used.orEmpty()
 
     /** Back to the lobby, to choose another game or let others in. */
     fun lobby() {
@@ -252,9 +257,10 @@ class Host(
     }
 
     /** This phone's own player has made a scene. */
-    fun cheer(what: Int, n: Int) = cheer(seats.getValue(me), what, n)
+    fun cheer(what: Emote, n: Int) = cheer(seats.getValue(me), what, n)
 
-    private fun cheer(seat: Guest, what: Int, n: Int) {
+    private fun cheer(seat: Guest, any: Emote, n: Int) {
+        val what = any.tidy() ?: return
         val time = now()
         seat.breath = minOf(30.0, seat.breath + (time - seat.breathAt) * 0.014)
         seat.breathAt = time
@@ -311,7 +317,9 @@ class Host(
                 for (seat in auto) r.plan(seat.place)?.let { (delay, act) ->
                     // Someone who has only just dropped out gets a chance to come straight back.
                     val wait = if (seat.bot) 0 else (seat.lostAt + GRACE - time).coerceAtLeast(0)
-                    plans[seat.key] = time + wait + (delay * haste).toLong() to act
+                    // Computers never run out of time.
+                    val soon = if (limit > 0) minOf(delay, limit * 600L) else delay
+                    plans[seat.key] = time + wait + (soon * haste).toLong() to act
                 }
             }
             for (seat in auto) {
@@ -333,12 +341,12 @@ class Host(
             seats.values.firstOrNull { it.place == r.ranking.first() }?.let { it.wins++ }
         }
         val list = seats.values.map { Seat(it.key, it.name, here(it), it.bot, it.wins, it.place, it.guise) }
-        val view = View(number, me, me, list, game, house, beats = r?.beats?.toList().orEmpty(), tosses = tosses.toList())
+        val view = View(number, me, me, list, game, house, limit, hints, beats = r?.beats?.toList().orEmpty(), tosses = tosses.toList())
         gossip(view.beats)
         r?.beats?.clear()
         tosses.clear()
-        for (seat in seats.values.toList()) seat.wire?.send(Message.Table(view.copy(you = seat.key, show = r?.show(seat.place))))
-        onView(view.copy(show = r?.show(seats.getValue(me).place)))
+        for (seat in seats.values.toList()) seat.wire?.send(Message.Table(view.copy(you = seat.key, show = r?.view(seat.place))))
+        onView(view.copy(show = r?.view(seats.getValue(me).place)))
     }
 
     private fun unique(name: String): String {
@@ -350,6 +358,7 @@ class Host(
     companion object {
         const val MAX_PLAYERS = 8
         const val MAX_NAME = 12
+        const val MAX_LIMIT = 300
         private const val PING_EVERY = 1_000L
 
         /** A phone that hasn't answered for this long has gone, even if Bluetooth hasn't noticed. */
@@ -358,11 +367,11 @@ class Host(
         private const val GRACE = 6_000L
 
         /** What the computers feel like doing when something happens to them, and when it happens to somebody else. */
-        private val REACTIONS: Map<Fx, Pair<List<Int>, List<Int>>> = mapOf(
+        private val REACTIONS: Map<Fx, Pair<List<Emote>, List<Emote>>> = mapOf(
             Fx.BURN to (listOf(Cheers.FIRE, Cheers.COOL) to listOf(Cheers.FIRE)), Fx.LIAR to (listOf(Cheers.CLOWN, Cheers.CRY) to listOf(Cheers.LAUGH, Cheers.CLOWN)),
             Fx.BOOM to (listOf(Cheers.SKULL, Cheers.CRY) to listOf(Cheers.LAUGH, Cheers.SKULL)), Fx.CAUGHT to (listOf(Cheers.CRY, Cheers.FINGER) to listOf(Cheers.LAUGH)),
             Fx.HIT to (listOf(Cheers.CRY, Cheers.FINGER) to emptyList()), Fx.SNAP to (listOf(Cheers.COOL, Cheers.CHICKEN) to emptyList()), Fx.OUT to (listOf(Cheers.HORN, Cheers.COOL) to listOf(Cheers.CLAP)),
-            Fx.SLOWEST to (listOf(Cheers.CRY, Cheers.SKULL) to listOf(Cheers.LAUGH, Cheers.TROMBONE)), Fx.WIN to (listOf(Cheers.HORN) to listOf(Cheers.CLAP, Cheers.TROMBONE)), Fx.PICKED to (emptyList<Int>() to listOf(Cheers.LAUGH, Cheers.CLAP)),
+            Fx.SLOWEST to (listOf(Cheers.CRY, Cheers.SKULL) to listOf(Cheers.LAUGH, Cheers.TROMBONE)), Fx.WIN to (listOf(Cheers.HORN) to listOf(Cheers.CLAP, Cheers.TROMBONE)), Fx.LATE to (listOf(Cheers.SNORE) to listOf(Cheers.SNORE, Cheers.CHICKEN)), Fx.PICKED to (emptyList<Emote>() to listOf(Cheers.LAUGH, Cheers.CLAP)),
         )
 
         private val BOTS = listOf("Biscuit", "Mabel", "Dodger", "Gravy", "Nettle", "Otis", "Crumpet", "Pickle", "Bramble", "Wellie", "Marmite", "Doris")
@@ -384,7 +393,9 @@ class Guest(
     private val guise: Guise = Guise(),
     /** Poor Taste cards to be mixed in, one on each line. */
     private val cards: List<String> = emptyList(),
-    private val onCheer: (String, Int, Int) -> Unit = { _, _, _ -> },
+    /** The ones that have come up on this phone before, with the latest first. */
+    private val known: List<Int> = emptyList(),
+    private val onCheer: (String, Emote, Int) -> Unit = { _, _, _ -> },
     private val copy: Copy = Copy(),
     /** The host has a newer copy of Ludus than this phone. */
     private val onNewer: (Wire, Message.Other) -> Unit = { _, _ -> },
@@ -399,7 +410,7 @@ class Guest(
 
     fun open(wire: Wire) {
         this.wire = wire
-        shared = cards.isEmpty()
+        shared = cards.isEmpty() && known.isEmpty()
         wire.send(Message.Hello(VERSION, id, name, guise, copy.build))
     }
 
@@ -408,7 +419,7 @@ class Guest(
         when (message) {
             is Message.Table -> {
                 // Once it's sure that they understand each other.
-                if (!shared) { shared = true; from.send(Message.Cards(cards.take(Words.MOST_OWN).map { it.take(200) })) }
+                if (!shared) { shared = true; from.send(Message.Cards(cards.take(Words.MOST_OWN).map { it.take(200) }, known.take(Words.MOST_SEEN))) }
                 onView(message.view)
             }
             is Message.Cheer -> onCheer(message.from, message.what, message.n)
@@ -427,7 +438,7 @@ class Guest(
 
     fun act(act: Act) = send(Message.Play(act))
     fun toss(to: String, what: Int) = send(Message.Throw(to, what))
-    fun cheer(what: Int, n: Int) = send(Message.Cheer("", what, n))
+    fun cheer(what: Emote, n: Int) = send(Message.Cheer("", what, n))
     fun dress(guise: Guise) = send(Message.Dress(guise))
 
     fun leave() {
@@ -438,26 +449,4 @@ class Guest(
     private fun send(message: Message) {
         wire?.send(message)
     }
-}
-
-/** The scenes that somebody can make, by number. What they look and sound like is up to the app. */
-object Cheers {
-    const val LAUGH = 0
-    const val SKULL = 1
-    const val FINGER = 2
-    const val CLOWN = 3
-    const val POO = 4
-    const val AUBERGINE = 5
-    const val PEACH = 6
-    const val SICK = 7
-    const val CRY = 8
-    const val FIRE = 9
-    const val CLAP = 10
-    const val CHICKEN = 11
-    const val FART = 12
-    const val HORN = 13
-    const val TROMBONE = 14
-    const val SNORE = 15
-    const val LOVE = 16
-    const val COOL = 17
 }

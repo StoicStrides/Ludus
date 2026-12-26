@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import app.ludus.core.Act
+import app.ludus.core.Emote
 import app.ludus.core.Game
 import app.ludus.core.Guest
 import app.ludus.core.Guise
@@ -46,7 +47,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     /** Hears about every change in turn, because Compose only shows the latest. */
     var onView: ((View) -> Unit)? = null
     /** Somebody else is making a scene: who, which one, and how many times. */
-    var onCheer: ((String, Int, Int) -> Unit)? = null
+    var onCheer: ((String, Emote, Int) -> Unit)? = null
     var games by mutableStateOf(emptyList<Found>())
         private set
     var problem by mutableStateOf<String?>(null)
@@ -69,7 +70,10 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     private var line: Line? = null
     /** Every phone that has connected to this table, including any that are only here for a new version. */
     private val lines = ArrayList<Line>()
-    private var dealt = Words()
+    /** The Poor Taste cards that have come up since they were last written down, with the latest last. */
+    private val fresh = LinkedHashSet<Int>()
+    private val noted = HashSet<Int>()
+    val emotes: Map<String, List<Emote>> get() = store.emotes
     private var lostAt = 0L
     private var tries = 0
 
@@ -111,8 +115,16 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     private fun seen(new: View) {
         val before = view?.show?.round
         view = new
-        if (new.game == Game.TASTE && new.show != null && new.show?.round != before) host?.used?.takeIf { it.isNotEmpty() }?.let { store.played(it, dealt) }
+        val show = new.show
+        if (show != null && show.game == Game.TASTE) for (text in show.texts.values) Words.mark(text).let { if (noted.add(it)) fresh += it }
+        if (show?.round != before || show?.over == true) note()
         onView?.invoke(new)
+    }
+
+    /** Writes down what has come up, so that it's kept for last next time. */
+    private fun note() {
+        if (fresh.isNotEmpty()) { store.saw(fresh); fresh.clear() }
+        if (view?.show == null) noted.clear()
     }
 
     /** Sets a table for [game], with some computers round it. */
@@ -122,7 +134,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         step = Step.IN
         val h = Host(Random.nextInt(10, 100), id, choices.name, ::now, guise = choices.guise, onCheer = { who, what, n -> onCheer?.invoke(who, what, n) }, copy = updater.copy, onNewer = updater::offered, onPiece = updater::piece) { seen(it) }
         host = h
-        h.choose(game, choices.house)
+        h.choose(game, choices.house, choices.limits[game] ?: 0, choices.hints)
         repeat(choices.bots.coerceIn(game.least - 1, 7)) { h.addBot() }
         tick(h)
     }
@@ -149,7 +161,14 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     fun change(game: Game, house: Set<House>) {
         // The switches for every game are kept, not only this one's.
         choose(choices.copy(game = game, house = choices.house - game.house.toSet() + house))
-        host?.choose(game, choices.house)
+        host?.choose(game, choices.house, choices.limits[game] ?: 0, choices.hints)
+    }
+
+    /** How long everyone gets for each go in the game that's been chosen, and whether they're told what they can play. */
+    fun pace(limit: Int, hints: Boolean) {
+        val game = view?.game ?: return
+        choose(choices.copy(limits = choices.limits + (game to limit), hints = hints))
+        host?.choose(game, choices.house, limit, hints)
     }
 
     fun addBot() { host?.addBot(); countBots() }
@@ -171,7 +190,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     fun start(): Boolean {
         val v = view ?: return false
         choose(choices.copy(learned = choices.learned + v.game))
-        return host?.start(if (v.game == Game.TASTE) words(v.house).also { dealt = it } else Words()) == true
+        return host?.start(if (v.game == Game.TASTE) words(v.house) else Words()) == true
     }
 
     fun lobby() = host?.lobby()
@@ -186,7 +205,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     }
 
     private fun guest() = Guest(
-        id, Host.tidy(choices.name), choices.guise, store.ownLines, { who, what, n -> onCheer?.invoke(who, what, n) }, updater.copy, updater::offered, updater::piece,
+        id, Host.tidy(choices.name), choices.guise, store.ownLines, store.known, { who, what, n -> onCheer?.invoke(who, what, n) }, updater.copy, updater::offered, updater::piece,
         onView = { seen(it); step = Step.IN }, onRefused = ::refused,
     )
 
@@ -284,10 +303,10 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
 
     // --- Making a scene ---
 
-    private val shouting = HashMap<Int, Int>()
+    private val shouting = HashMap<Emote, Int>()
 
     /** People will hammer this, so it's saved up and sent a few times a second. */
-    fun cheer(what: Int) {
+    fun cheer(what: Emote) {
         if (shouting.isEmpty()) main.postDelayed({
             for ((which, n) in shouting) host?.cheer(which, n) ?: guest?.cheer(which, n)
             shouting.clear()
@@ -296,6 +315,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     }
 
     fun leave() {
+        note()
         host?.close()
         host = null
         lines.toList().forEach { it.close() }

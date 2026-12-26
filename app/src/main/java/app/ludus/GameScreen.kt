@@ -77,7 +77,7 @@ import app.ludus.core.View
 import kotlinx.coroutines.delay
 
 @Composable
-fun GameScreen(model: LudusModel, onRules: (Game) -> Unit, onLeave: () -> Unit) {
+fun GameScreen(model: LudusModel, onRules: (Game) -> Unit, onEmotes: () -> Unit, onLeave: () -> Unit) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val style = LocalStyle.current
@@ -94,7 +94,7 @@ fun GameScreen(model: LudusModel, onRules: (Game) -> Unit, onLeave: () -> Unit) 
     stage.onSeat = { seat = it }
     stage.hearOthers = model.choices.cheers
     var tray by remember { mutableStateOf(false) }
-    val shout = { what: Int -> model.view?.let { stage.cheer(it.you, what, 1) }; model.cheer(what) }
+    val shout = { what: app.ludus.core.Emote -> model.view?.let { stage.cheer(it.you, what, 1) }; model.cheer(what) }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(style.deep.c())) {
         val w = constraints.maxWidth; val h = constraints.maxHeight
@@ -143,7 +143,7 @@ fun GameScreen(model: LudusModel, onRules: (Game) -> Unit, onLeave: () -> Unit) 
         for (spot in stage.spots) with(density) {
             Box(Modifier.offset { IntOffset(spot.box.left.toInt(), spot.box.top.toInt()) }.size(spot.box.width().toDp(), spot.box.height().toDp()).semantics {
                 contentDescription = spot.says; role = Role.Button; selected = spot.picked
-                stateDescription = if (spot.playable) "can be played" else ""
+                stateDescription = if (spot.playable && model.view?.hints == true) "can be played" else ""
                 onClick { stage.tap(spot.id); true }
             })
         }
@@ -172,7 +172,7 @@ fun GameScreen(model: LudusModel, onRules: (Game) -> Unit, onLeave: () -> Unit) 
                     ) { Say("😂", size = 25.sp) }
                 }
             }
-            if (watching || tray) Tray(Modifier.align(Alignment.BottomCenter), if (tray && !watching) ({ tray = false }) else null, shout)
+            if (watching || tray) Tray(model, Modifier.align(Alignment.BottomCenter), if (tray && !watching) ({ tray = false }) else null, onEmotes, shout)
             asking?.let { (cards, ask) -> Asking(show, view, ask, onPick = { stage.send(Act(show.play, cards, it)); asking = null }) { asking = null; stage.drop() } }
             if (seat >= 0) Throwing(view.seat(seat)?.name ?: "", onPick = { what -> view.seat(seat)?.let { model.toss(it.key, what) }; seat = -1 }) { seat = -1 }
             if (model.step == Step.LOST) Panel(Modifier.align(Alignment.TopCenter).padding(24.dp, 120.dp)) { Say("Lost the host. Trying to get back in…", color = style.onPanel.c(), bold = true) }
@@ -220,7 +220,7 @@ private fun BoxScope.Hud(stage: Stage, show: Show, view: View) {
     ) {
         if (ready) Push(label, tall = 48.dp, onClick = stage::play)
         if (stage.favourite >= 0 && show.game == Game.TASTE) Push("This one wins", tall = 52.dp, size = 20.sp, onClick = stage::crown)
-        for (b in show.buttons) if (!ready || b.hot || show.buttons.size == 1) Push(b.label, tall = 48.dp, kind = if (b.act == Do.CALL || b.act == Do.CATCH || b.act == Do.LAST) Kind.HOT else if (b.hot) Kind.MAIN else Kind.QUIET, size = 17.sp) { stage.onAct(Act(b.act)) }
+        for (b in show.buttons) if (!ready || b.hot || show.buttons.size == 1) Push(b.label, tall = 48.dp, kind = if (b.act == Do.CALL || b.act == Do.CATCH || b.act == Do.LAST) Kind.HOT else if (b.hot) Kind.MAIN else Kind.QUIET, size = 17.sp) { stage.press(b.act) }
     }
 }
 
@@ -256,41 +256,6 @@ private fun BoxScope.GrabButton(stage: Stage, show: Show, hot: Boolean) {
         Push(if (open) "GRAB!" else "Grab a spoon", Modifier.fillMaxSize(), if (hot) Kind.HOT else Kind.QUIET, if (open) 44.sp else 24.sp) {}
         Box(Modifier.fillMaxSize().pointerInput(stage) { awaitEachGesture { awaitFirstDown().consume(); stage.grab() } })
     }
-}
-
-/** For making a scene with. Everything goes off the moment it's touched, and keeps going for as long as it's held. */
-@Composable
-private fun Tray(modifier: Modifier, onClose: (() -> Unit)?, onShout: (Int) -> Unit) {
-    val bottom = with(LocalDensity.current) { WindowInsets.safeDrawing.getBottom(this).toDp() }
-    val ink = LocalStyle.current.onPanel.c()
-    if (onClose != null) {
-        androidx.activity.compose.BackHandler(onBack = onClose)
-        Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = onClose))
-    }
-    Panel(modifier.padding(8.dp, 0.dp, 8.dp, bottom + 8.dp).widthIn(max = 480.dp).fillMaxWidth().pointerInput(Unit) { awaitEachGesture { awaitFirstDown() } }, gap = 2.dp) {
-        val faces = EMOTES.indices.filter { !EMOTES[it].word }; val words = EMOTES.indices.filter { EMOTES[it].word }
-        for (row in faces.chunked(6)) Row(Modifier.fillMaxWidth()) { for (i in row) Hammer(i, Modifier.weight(1f).height(50.dp), onShout) { Say(EMOTES[i].what, size = 32.sp) } }
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
-            for (i in words) Hammer(i, Modifier.weight(1f).height(44.dp).background(ink.copy(alpha = 0.14f), RoundedCornerShape(10.dp)), onShout) { Title(EMOTES[i].what, 13.sp, color = ink, align = TextAlign.Center) }
-        }
-    }
-}
-
-@Composable
-private fun Hammer(what: Int, modifier: Modifier, onShout: (Int) -> Unit, content: @Composable () -> Unit) {
-    var down by remember { mutableStateOf(false) }
-    val sunk by animateFloatAsState(if (down) 1.35f else 1f, spring(0.35f, 1_400f), label = "hammer")
-    val shout by rememberUpdatedState(onShout)
-    LaunchedEffect(down) { if (down) { delay(280); while (true) { shout(what); delay(105) } } }
-    Box(
-        modifier.pointerInput(what) {
-            awaitEachGesture {
-                awaitFirstDown().consume(); down = true; shout(what)
-                try { while (true) { val e = awaitPointerEvent(); e.changes.forEach { it.consume() }; if (e.changes.none { it.pressed }) break } } finally { down = false }
-            }
-        }.semantics { contentDescription = EMOTES[what].says; role = Role.Button; onClick { shout(what); true } }.graphicsLayer { scaleX = sunk; scaleY = sunk },
-        Alignment.Center,
-    ) { content() }
 }
 
 /** Something that has to be chosen before a card can go down. */
@@ -378,4 +343,3 @@ private fun BoxScope.Results(model: LudusModel, view: View, show: Show) {
     }
 }
 
-private fun count(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"

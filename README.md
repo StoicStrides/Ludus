@@ -7,7 +7,7 @@ Eleven card games for Android, played alone against computers or with up to eigh
 - **Short Fuse**: a bomb goes round, and only the phone that's holding it vibrates to say how long is left
 - **Poor Taste**: fill in the blank, badly. Has a rude pack and a clean one, and everyone's own cards are mixed in whoever hosts
 
-Each phone picks its own theme: Classic, Personality, Neon, Pub, Casino, Doodle, Pixel or Festive. Everybody has a character and a colour, and emotes to throw about.
+Each phone picks its own theme: Classic, Personality, Neon, Pub, Casino, Doodle, Pixel or Festive. Everybody has a character and a colour, and emotes to throw about: over 600 to choose from, and whatever anyone makes. The host can set a time limit for each go, and can switch off the hints about what will go.
 
 ## Private by design
 
@@ -17,12 +17,16 @@ The one permission that might look odd is `REQUEST_INSTALL_PACKAGES`. When two p
 
 Your own Poor Taste cards go to the host's phone when you sit down, if that's switched on, and are only kept in its memory while the table's open.
 
+Every phone remembers which Poor Taste cards it has shown, as numbers that don't say what the cards were. The host hears them from everyone, and deals whatever nobody has seen first, then whatever was longest ago.
+
 ## How it fits together
 
 - `core`: the rules, the computer players, hosting and encryption. Plain Kotlin, with no Android in it.
   - `Rules` runs one game. `Show` is the table as one player may see it: other people's cards are never sent to your phone.
   - `Host` runs the table and sends everyone a fresh `View` after each change. A phone that drops out only needs the next one to carry on, and a computer minds its cards until then.
   - `Update` passes a newer version across in pieces, and carries on after a dropped connection. `Other`, `Want` and `Piece` in `Message.kt` must never change, because they're how old versions reach new ones.
+  - `Rules` keeps a clock for each person it's waiting for. `awaited()` says who they are, and `force()` what happens when they run out of time.
+  - An `Emote` says everything about itself, so a phone can show one that it has never heard of. `emotes.txt` has the ones that come with the app.
 - `app`: `Stage` is the table, where every card is pulled to its place by a spring. `CardArt` paints the cards (`Grids` does the knitted and pixel ones), `Folk` draws the people, `Effects` makes the mess, and `Feel` does the vibrations and sounds.
 - `app/src/main/assets/taste.txt`: the Poor Taste cards, one on each line.
 

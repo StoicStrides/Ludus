@@ -97,6 +97,8 @@ class Fish(names: List<String>, house: Set<House>, random: Random) : Rules(names
         )
     }
 
+    override fun awaited(): Set<Int> = if (hands[turn].isEmpty()) emptySet() else setOf(turn)
+
     override fun think(who: Int): Plan? {
         if (busy || who != turn || hands[who].isEmpty()) return null
         val ranks = hands[who].groupBy { it.face.rank }

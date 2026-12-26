@@ -191,17 +191,17 @@ class Riot(names: List<String>, house: Set<House>, random: Random) : Rules(names
             asks = can.mapNotNull { c -> ask(c.face)?.let { c.id to it } }.toMap(),
             buttons = buildList {
                 if (over || me !in all) return@buildList
-                if (!called[me] && (hands[me].size == 1 || hands[me].size == 2 && can.isNotEmpty())) add(Button(Do.LAST, "Last one!", true))
+                if (!called[me] && (hands[me].size == 1 || hands[me].size == 2 && (can.isNotEmpty() || !hints))) add(Button(Do.LAST, "Last one!", true))
                 if (exposed >= 0 && exposed != me && now - exposedAt >= 1_200) add(Button(Do.CATCH, "Catch ${name(exposed)}!", true))
-                if (going) add(if (drawn != null) Button(Do.PASS, "Keep it") else if (owed > 0) Button(Do.DRAW, "Take $owed", can.isEmpty()) else Button(Do.DRAW, "Draw", can.isEmpty()))
+                if (going) add(if (drawn != null) Button(Do.PASS, "Keep it") else if (owed > 0) Button(Do.DRAW, "Take $owed", hints && can.isEmpty()) else Button(Do.DRAW, "Draw", hints && can.isEmpty()))
             },
             colour = colour, owed = owed,
             line = when {
                 over -> ""
                 turn != me -> "${name(turn)}’s go"
-                owed > 0 -> if (can.isEmpty()) "Take $owed. Sorry" else "Pass it on, or take $owed"
+                owed > 0 -> if (can.isEmpty() && (hints || House.STACK !in house)) "Take $owed. Sorry" else "Pass it on, or take $owed"
                 drawn != null -> "Play it, or keep it"
-                can.isEmpty() -> "Nothing matches. Draw one"
+                hints && can.isEmpty() -> "Nothing matches. Draw one"
                 else -> "Your go. Match ${Face.COLOURS[colour]} or the symbol".let { if (pile.last().face.colour == Face.WILD_COLOUR) "Your go. Match ${Face.COLOURS[colour]}" else it }
             },
             ranking = ranking,
@@ -216,6 +216,8 @@ class Riot(names: List<String>, house: Set<House>, random: Random) : Rules(names
         told = exposed
         return true
     }
+
+    override fun awaited(): Set<Int> = setOf(turn)
 
     override fun think(who: Int): Plan? {
         if (exposed == who && chance(0.8)) return Plan(pause(350, 1_500), Act(Do.LAST))

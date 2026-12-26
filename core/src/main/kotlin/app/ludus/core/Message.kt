@@ -7,7 +7,7 @@ import java.io.DataOutputStream
 import java.io.IOException
 
 /** Goes up whenever phones with the old number couldn't follow the new one. */
-const val VERSION = 2
+const val VERSION = 3
 
 enum class Refusal { FULL, DIFFERENT_VERSION, REMOVED, CLOSED }
 
@@ -38,6 +38,10 @@ data class View(
     val seats: List<Seat>,
     val game: Game = Game.SHITHEAD,
     val house: Set<House> = emptySet(),
+    /** How many seconds everyone gets for each go, or 0 for as long as they like. */
+    val limit: Int = 0,
+    /** Whether the cards you can play are pointed out to you. */
+    val hints: Boolean = true,
     val show: Show? = null,
     /** What has happened since the last one. */
     val beats: List<Beat> = emptyList(),
@@ -55,8 +59,11 @@ sealed interface Message {
     // From a guest.
     data class Hello(val version: Int, val id: String, val name: String, val guise: Guise = Guise(), val build: Int = 0) : Message
     data class Dress(val guise: Guise) : Message
-    /** The Poor Taste cards that this player wrote, one on each line, for the host to mix in. */
-    data class Cards(val lines: List<String>) : Message
+    /**
+     * The Poor Taste cards that this player wrote, one on each line, for the host to mix in. [seen] is the ones that have come up
+     * on their phone, as [Words.mark]s with the latest first, so that everybody gets something new.
+     */
+    data class Cards(val lines: List<String>, val seen: List<Int> = emptyList()) : Message
 
     // From either.
     /** Which build of Ludus the host has, and how big it is, for a guest that has a different one. */
@@ -77,7 +84,7 @@ sealed interface Message {
      * Somebody making a scene, [n] times over. It's kept apart from the table, and tiny, because people will hammer it.
      * Guests send it to the host, who tells everyone else.
      */
-    data class Cheer(val from: String, val what: Int, val n: Int) : Message
+    data class Cheer(val from: String, val what: Emote, val n: Int) : Message
 
     fun bytes(): ByteArray = ByteArrayOutputStream().also { DataOutputStream(it).put(this) }.toByteArray()
 
@@ -97,9 +104,9 @@ private fun DataOutputStream.put(m: Message) {
         is Message.Other -> { writeByte(20); writeInt(m.build); writeInt(m.size) }
         is Message.Want -> { writeByte(21); writeInt(m.from); writeInt(m.length) }
         is Message.Piece -> { writeByte(22); writeInt(m.from); writeInt(m.bytes.size); write(m.bytes) }
-        is Message.Cards -> { writeByte(10); each(m.lines) { writeUTF(it) } }
+        is Message.Cards -> { writeByte(10); each(m.lines) { writeUTF(it) }; each(m.seen, ::writeInt) }
         is Message.Dress -> { writeByte(8); put(m.guise) }
-        is Message.Cheer -> { writeByte(9); writeUTF(m.from); writeByte(m.what); writeByte(m.n) }
+        is Message.Cheer -> { writeByte(9); writeUTF(m.from); writeUTF(m.what.what); writeByte(m.what.sound.ordinal); writeByte(m.what.move.ordinal); writeByte(m.n) }
         is Message.Play -> { writeByte(2); writeByte(m.act.what.ordinal); put(m.act.cards); writeInt(m.act.choice) }
         is Message.Throw -> { writeByte(3); writeUTF(m.to); writeByte(m.what) }
         is Message.Pong -> { writeByte(4); writeLong(m.stamp) }
@@ -126,8 +133,8 @@ private fun DataInputStream.message(): Message = when (val type = readByte().toI
     21 -> Message.Want(readInt(), readInt())
     22 -> Message.Piece(readInt(), ByteArray(readInt().also { if (it !in 0..Update.PIECE) throw IOException("too much") }).also(::readFully))
     8 -> Message.Dress(guise())
-    10 -> Message.Cards(each { readUTF() })
-    9 -> Message.Cheer(readUTF(), readUnsignedByte(), readUnsignedByte())
+    10 -> Message.Cards(each { readUTF() }, each { readInt() })
+    9 -> Message.Cheer(readUTF(), Emote(readUTF(), Sound.entries.getOrElse(readUnsignedByte()) { Sound.NONE }, Move.entries.getOrElse(readUnsignedByte()) { Move.FLOAT }), readUnsignedByte())
     7 -> Message.No(Refusal.entries[readByte().toInt()])
     else -> throw IOException("unknown message $type")
 }
@@ -150,6 +157,7 @@ private fun DataOutputStream.put(v: View) {
     each(v.seats) { writeUTF(it.key); writeUTF(it.name); writeBoolean(it.here); writeBoolean(it.bot); writeShort(it.wins); writeByte(it.place); put(it.guise) }
     writeByte(v.game.ordinal)
     each(v.house) { writeByte(it.ordinal) }
+    writeShort(v.limit); writeBoolean(v.hints)
     each(v.beats) { writeByte(it.fx.ordinal); writeByte(it.who); writeInt(it.whom); writeInt(it.n) }
     each(v.tosses) { writeUTF(it.from); writeUTF(it.to); writeByte(it.what) }
     writeBoolean(v.show != null)
@@ -161,6 +169,7 @@ private fun DataInputStream.view() = View(
     seats = each { Seat(readUTF(), readUTF(), readBoolean(), readBoolean(), readShort().toInt(), readByte().toInt(), guise()) },
     game = Game.entries[readByte().toInt()],
     house = each { House.entries[readByte().toInt()] }.toSet(),
+    limit = readShort().toInt(), hints = readBoolean(),
     beats = each { Beat(Fx.entries[readByte().toInt()], readByte().toInt(), readInt(), readInt()) },
     tosses = each { Toss(readUTF(), readUTF(), readUnsignedByte()) },
     show = if (readBoolean()) show() else null,
@@ -168,7 +177,7 @@ private fun DataInputStream.view() = View(
 
 private fun DataOutputStream.put(s: Show) {
     writeByte(s.game.ordinal); writeByte(s.me)
-    each(s.places) { cards(it.hand); cards(it.up); cards(it.down); writeShort(it.stack); writeShort(it.score); writeByte(it.mark.ordinal) }
+    each(s.places) { cards(it.hand); cards(it.up); cards(it.down); writeShort(it.stack); writeShort(it.score); writeByte(it.mark.ordinal); writeInt(it.clock?.left ?: -1); writeInt(it.clock?.of ?: -1) }
     writeByte(s.turn); writeBoolean(s.clockwise); writeShort(s.deck); cards(s.pile); writeShort(s.gone)
     put(s.playable); each(s.asks.entries) { writeShort(it.key); writeByte(it.value.ordinal) }
     writeByte(s.need); writeByte(s.together.ordinal)
@@ -180,9 +189,11 @@ private fun DataOutputStream.put(s: Show) {
     writeUTF(s.line); writeLong(s.endsIn); writeInt(s.round); put(s.ranking); writeBoolean(s.judging)
 }
 
+private fun DataInputStream.clock(): Clock? { val left = readInt(); val of = readInt(); return if (left < 0) null else Clock(left, of) }
+
 private fun DataInputStream.show() = Show(
     game = Game.entries[readByte().toInt()], me = readByte().toInt(),
-    places = each { Place(cards(), cards(), cards(), readShort().toInt(), readShort().toInt(), Mark.entries[readByte().toInt()]) },
+    places = each { Place(cards(), cards(), cards(), readShort().toInt(), readShort().toInt(), Mark.entries[readByte().toInt()], clock()) },
     turn = readByte().toInt(), clockwise = readBoolean(), deck = readShort().toInt(), pile = cards(), gone = readShort().toInt(),
     playable = ints().toSet(), asks = each { readShort().toInt() to Ask.entries[readByte().toInt()] }.toMap(),
     need = readByte().toInt(), together = Together.entries[readByte().toInt()],

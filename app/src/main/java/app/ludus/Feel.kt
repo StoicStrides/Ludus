@@ -153,9 +153,16 @@ object Feel {
     /** Order! Order! */
     fun gavel() { send(BIG, 700, P(THUD, 1f), P(CLICK, 1f), P(THUD, 1f, 240), P(CLICK, 1f)); play(Noise.GAVEL, 1f) }
 
+    /** Every sound that an emote can have is one of the noises here, with the same name. */
+    fun noise(sound: app.ludus.core.Sound): Noise? = Noise.entries.firstOrNull { it.name == sound.name }
+    fun sample(sound: app.ludus.core.Sound) { noise(sound)?.let { play(it, 0.8f) } }
+    /** Your time's nearly up. [n] is how many seconds are left. */
+    fun hurry(n: Int) { send(MEDIUM, 0, P(CLICK, 1f - n * 0.1f), P(TICK, 0.7f, 90)); play(Noise.TICK, 1.05f - n * 0.13f) }
+
     private var cheeredAt = 0L
     /** Making a scene. Your own you can feel, and a lot of them at once only sound like a lot. */
-    fun cheer(noise: Noise?, mine: Boolean, big: Boolean) {
+    fun cheer(sound: app.ludus.core.Sound, mine: Boolean, big: Boolean) {
+        val noise = noise(sound)
         if (big) send(BIG, 200, P(THUD, 1f), P(CLICK, 0.9f, 30)) else if (mine) send(SMALL, 0, P(TICK, 0.7f))
         val now = SystemClock.uptimeMillis()
         if (noise == null || !big && now - cheeredAt < 85) return
@@ -165,7 +172,7 @@ object Feel {
 
     // --- Sounds, made here rather than kept as files ---
 
-    enum class Noise { RIFFLE, SWISH, CARD, SHUFFLE, NOPE, TURN, FIRE, UP, DOWN, ZAP, SHOUT, ROLL, GUILTY, DING, BOOM, SPLASH, SPLAT, SLAM, WIN, LOSE, GAVEL, HAHA, BONE, HONK, BOING, SOB, WHOOSH, CLAP, CLUCK, FART, HORN, WOMP, SNORE, KISS, SPOON }
+    enum class Noise { RIFFLE, SWISH, CARD, SHUFFLE, NOPE, TURN, FIRE, UP, DOWN, ZAP, SHOUT, ROLL, GUILTY, DING, BOOM, SPLASH, SPLAT, SLAM, WIN, LOSE, GAVEL, HAHA, BONE, HONK, BOING, SOB, WHOOSH, CLAP, CLUCK, FART, HORN, WOMP, SNORE, KISS, SPOON, BADUM, CRICKETS, DOOM, SIREN, BARK, MEOW, MOO, BURP, POP, TILL, TADA, SCREAM, GLUG, OOH, BUZZER, TICK }
 
     private const val RATE = 32_000
     private val waves = HashMap<Noise, ShortArray>()
@@ -185,7 +192,7 @@ object Feel {
                     .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size * 2).build()
                 track.write(pcm, 0, pcm.size)
                 // No two cards ever sound quite the same.
-                if (noise == Noise.CARD || noise == Noise.RIFFLE || noise == Noise.SWISH || noise >= Noise.HAHA && noise <= Noise.SNORE) track.playbackRate = (RATE * (0.9f + Random.nextFloat() * 0.22f)).toInt()
+                if (noise == Noise.CARD || noise == Noise.RIFFLE || noise == Noise.SWISH || noise >= Noise.HAHA && noise != Noise.SPOON && noise != Noise.TICK) track.playbackRate = (RATE * (0.9f + Random.nextFloat() * 0.22f)).toInt()
                 track.setVolume(volume)
                 track.play()
                 playing++
@@ -349,6 +356,22 @@ object Feel {
             Noise.WOMP -> mix(1_250) { for ((k, f) in listOf(311f, 294f, 277f, 262f).withIndex()) voice(k * 215, if (k == 3) 560 else 190, f, if (k == 3) f * 0.8f else f * 0.97f, 0.55f, 900f, if (k == 3) 0.05f else 0f) }
             Noise.SNORE -> mix(1_050) { rasp(0, 520, 62f, 74f, 0.7f, 900f); hiss(560, 460, 900f, 2_600f, 0.5f, 2.5f, 0.12f) }
             Noise.KISS -> mix(190) { hiss(0, 90, 1_400f, 2_600f, 0.7f, 2f, 0.05f, toHigh = 6_500f); note(80, 90, 900f, 1_900f, 0.3f, 6f) }
+            Noise.BADUM -> mix(1_050) { for ((at, f) in listOf(0 to 190f, 150 to 140f)) { note(at, 130, f, f * 0.6f, 0.9f, 7f); hiss(at, 50, 300f, 3_000f, 0.7f, 8f) }; hiss(330, 700, 4_500f, 11_000f, 1.1f, 5f); note(330, 60, 120f, 60f, 0.7f, 6f) }
+            Noise.CRICKETS -> mix(1_300) { for (set in 0..2) for (k in 0..3) note(set * 430 + k * 48, 36, 4_350f, 4_500f, 0.16f, 3f, 0.4f) }
+            Noise.DOOM -> mix(1_500) { for ((k, f) in listOf(196f, 185f, 139f).withIndex()) for (m in listOf(1f, 1.5f, 2f, 3.01f)) note(k * 270, if (k == 2) 950 else 230, f * m, volume = 0.3f / m, fade = if (k == 2) 2.2f else 3f, edge = 1.4f) }
+            Noise.SIREN -> mix(1_300) { for (k in 0..1) for (h in listOf(1f, 2f)) { note(k * 620, 310, 700f * h, 700f * h, 0.32f / h, 0.4f, 1.3f); note(k * 620 + 310, 310, 930f * h, 930f * h, 0.32f / h, 0.4f, 1.3f) } }
+            Noise.BARK -> mix(420) { for (k in 0..1) { voice(k * 200, 120, 430f, 190f, 0.9f, 1_000f); hiss(k * 200, 70, 500f, 2_600f, 0.6f, 7f) } }
+            Noise.MEOW -> mix(640) { voice(0, 210, 480f, 760f, 0.5f, 1_250f); voice(200, 400, 760f, 430f, 0.55f, 1_750f, 0.03f) }
+            Noise.MOO -> mix(1_050) { voice(0, 330, 128f, 168f, 0.75f, 380f); voice(320, 690, 168f, 116f, 0.8f, 640f, 0.02f) }
+            Noise.BURP -> mix(720) { rasp(0, 700, 92f, 58f, 0.95f, 820f); voice(0, 680, 105f, 70f, 0.4f, 620f, 0.12f) }
+            Noise.POP -> mix(150) { note(0, 90, 320f, 1_250f, 0.8f, 9f); hiss(20, 60, 900f, 5_000f, 0.6f, 9f) }
+            Noise.TILL -> mix(720) { hiss(0, 60, 900f, 5_500f, 0.8f, 7f); hiss(90, 60, 700f, 4_000f, 0.7f, 7f); for (f in listOf(2_093f, 3_136f, 4_186f)) note(180, 520, f, volume = 0.24f, fade = 6f) }
+            Noise.TADA -> mix(1_150) { for (f in listOf(392f, 494f, 587f)) { note(0, 130, f, volume = 0.26f, fade = 2f, edge = 1.2f); note(160, 950, f * 1.335f, volume = 0.28f, fade = 2.4f, edge = 1.2f) } }
+            Noise.SCREAM -> mix(760) { voice(0, 180, 620f, 1_180f, 0.6f, 2_100f, 0.04f); voice(170, 570, 1_180f, 820f, 0.65f, 2_300f, 0.09f); hiss(60, 600, 1_800f, 5_000f, 0.25f, 3f, 0.05f) }
+            Noise.GLUG -> mix(620) { for (k in 0..3) note(k * 145, 110, 210f + k * 45, 420f + k * 60, 0.65f, 5f) }
+            Noise.OOH -> mix(620) { voice(0, 190, 290f, 430f, 0.55f, 480f); voice(180, 420, 430f, 270f, 0.6f, 560f, 0.015f) }
+            Noise.BUZZER -> mix(640) { for (f in listOf(117f, 124f, 233f)) note(0, 610, f, f, 0.32f, 0.4f, 2f) }
+            Noise.TICK -> mix(60) { note(0, 50, 1_850f, 1_500f, 0.7f, 10f); hiss(0, 14, 2_000f, 9_000f, 0.8f, 8f) }
         }
     }
 }

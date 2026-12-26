@@ -161,6 +161,8 @@ class Fuse(names: List<String>, house: Set<House>, random: Random) : Rules(names
         )
     }
 
+    override fun awaited(): Set<Int> = setOf(turn)
+
     override fun think(who: Int): Plan? {
         if (who != turn || busy) return null
         val wait = pause(900, 2_200)

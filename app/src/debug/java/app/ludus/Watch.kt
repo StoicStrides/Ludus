@@ -45,7 +45,7 @@ class Watch : Activity() {
             val r = Rules.of(game, names, house, Random(5), if (game == Game.TASTE) Store(context).words(setOf(House.RUDE)) else Words())
             val s = Stage(shelf, resources.displayMetrics.density)
             s.dress(Style.of(look, shelf)); s.size(width.toFloat(), height.toFloat(), 80f, 60f)
-            tell = { if (r.beats.any { it.fx !in listOf(app.ludus.core.Fx.PLAY, app.ludus.core.Fx.PASS, app.ludus.core.Fx.CLAIM, app.ludus.core.Fx.FLIP, app.ludus.core.Fx.SINGE) && seen.add(name + it.fx.name) }) fuss = 3; s.show(app.ludus.core.View(1, "0", "0", names.mapIndexed { i, n -> Seat("$i", n, bot = i > 0, place = i) }, game, house, r.show(0), r.beats.toList())); r.beats.clear() }
+            tell = { if (r.beats.any { it.fx !in listOf(app.ludus.core.Fx.PLAY, app.ludus.core.Fx.PASS, app.ludus.core.Fx.CLAIM, app.ludus.core.Fx.FLIP, app.ludus.core.Fx.SINGE) && seen.add(name + it.fx.name) }) fuss = 3; s.show(app.ludus.core.View(1, "0", "0", names.mapIndexed { i, n -> Seat("$i", n, bot = i > 0, place = i) }, game, house, show = r.view(0), beats = r.beats.toList())); r.beats.clear() }
             rules = r; stage = s; now = 0; over = 0; thought = -1; plans.clear()
             r.begin(now); tell()
             return true

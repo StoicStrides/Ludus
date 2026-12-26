@@ -99,6 +99,8 @@ class Maid(names: List<String>, house: Set<House>, random: Random) : Rules(names
         )
     }
 
+    override fun awaited(): Set<Int> = setOf(turn)
+
     override fun think(who: Int): Plan? {
         if (busy || who != turn) return null
         val hand = hands[target]

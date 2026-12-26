@@ -40,6 +40,7 @@ fun LudusApp(model: LudusModel) {
     var writing by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
     var dressing by rememberSaveable { mutableStateOf(false) }
+    var emoting by rememberSaveable { mutableStateOf(false) }
     var rules by rememberSaveable { mutableStateOf<Game?>(null) }
     /** The rules are being shown before a first game, so putting them away starts it. */
     var first by rememberSaveable { mutableStateOf(false) }
@@ -77,7 +78,7 @@ fun LudusApp(model: LudusModel) {
         ) { now ->
             when (now) {
                 "home" -> HomeScreen(model, onSettings = { settings = true }, onRules = { rules = it }, onYou = { dressing = true }, onJoin = nearbyToJoin)
-                "settings" -> SettingsScreen(model, onCards = { writing = true }, onYou = { dressing = true }) { settings = false }
+                "settings" -> SettingsScreen(model, onCards = { writing = true }, onYou = { dressing = true }, onEmotes = { emoting = true }) { settings = false }
                 "cards" -> CardsScreen(model) { writing = false }
                 "looking" -> LookingScreen(model) { dressing = true }
                 "ended" -> EndedScreen(model)
@@ -85,10 +86,12 @@ fun LudusApp(model: LudusModel) {
                     model, onRules = { rules = it }, onYou = { dressing = true }, onOpen = { if (it) nearbyToOpen() else model.open(false) }, onLeave = { if (model.hosting && !model.open) model.leave() else leaving = true },
                     onStart = { val game = model.view?.game; if (game != null && game !in model.choices.learned) { first = true; rules = game } else model.start() },
                 )
-                else -> GameScreen(model, onRules = { rules = it }, onLeave = { leaving = true })
+                else -> GameScreen(model, onRules = { rules = it }, onEmotes = { emoting = true }, onLeave = { leaving = true })
             }
         }
         if (dressing && scene != "game" && scene != "ended") YouSheet(model) { dressing = false }
+        // On top of everything, because it can be opened in the middle of a game.
+        if (emoting) { Table(); EmotesScreen(model) { emoting = false } }
         rules?.let { game -> RulesSheet(game, view?.house ?: model.choices.house, if (first) "Got it. Deal!" else "Got it") { ok -> rules = null; if (first && ok) model.start(); first = false } }
     }
 

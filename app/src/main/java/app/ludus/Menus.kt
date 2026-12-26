@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -244,6 +247,10 @@ fun Field(value: String, hint: String, modifier: Modifier = Modifier, lines: Int
     }
 }
 
+/** How long a go can last, in seconds. The first one is for as long as you like. */
+private val LIMITS = listOf(0, 5, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 75, 90, 120, 180, 240, 300)
+private fun clock(seconds: Int) = when { seconds == 0 -> "Off"; seconds < 60 -> "${seconds} s"; seconds % 60 == 0 -> "${seconds / 60} min"; else -> "${seconds / 60}:${"%02d".format(seconds % 60)}" }
+
 @Composable
 fun LobbyScreen(model: LudusModel, onRules: (Game) -> Unit, onYou: () -> Unit, onOpen: (Boolean) -> Unit, onLeave: () -> Unit, onStart: () -> Unit) {
     val view = model.view ?: return
@@ -292,6 +299,21 @@ fun LobbyScreen(model: LudusModel, onRules: (Game) -> Unit, onYou: () -> Unit, o
             if (model.open) Title("Table ${view.number}", 40.sp, Modifier.fillMaxWidth().padding(vertical = 4.dp), ink, TextAlign.Center)
             model.problem?.let { Say(it, size = 15.sp, color = ink) }
         }
+        if (game != Game.SNAP) Panel(gap = 4.dp) {
+            Title("Pace", 19.sp, color = ink)
+            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Say("Time for each go", color = ink, bold = true)
+                    Say(if (view.limit == 0) "As long as anyone likes" else if (game == Game.TASTE) "The judge gets it for each answer. Run out and the game picks for you" else "Run out and the game plays for you", size = 14.sp, color = ink.copy(alpha = 0.8f))
+                }
+                fun at(by: Int) = LIMITS.getOrNull((LIMITS.indexOfLast { it <= view.limit }.coerceAtLeast(0) + by))
+                if (host) Push("−", Modifier.semantics { contentDescription = "Less time" }, Kind.QUIET, 22.sp, tall = 48.dp, enabled = at(-1) != null) { at(-1)?.let { model.pace(it, view.hints) } }
+                Say(clock(view.limit), Modifier.width(62.dp).semantics { liveRegion = LiveRegionMode.Polite }, 19.sp, ink, TextAlign.Center, bold = true)
+                if (host) Push("+", Modifier.semantics { contentDescription = "More time" }, Kind.QUIET, 22.sp, tall = 48.dp, enabled = at(1) != null) { at(1)?.let { model.pace(it, view.hints) } }
+            }
+            if (game == Game.SHITHEAD || game == Game.RIOT || game == Game.PRESIDENT || game == Game.SEVENS)
+                Flip("Suggest what to play", if (view.hints) "Cards that can go are lit up, and the rest are dimmed" else "Nobody’s told what goes. Work it out", view.hints, enabled = host) { model.pace(view.limit, it) }
+        }
         if (game.house.isNotEmpty()) Panel(gap = 4.dp) {
             Title("House rules", 19.sp, color = ink)
             for (rule in game.house) Flip(rule.title, rule.says, rule in view.house, enabled = host) { on -> model.change(game, view.house.let { if (on) it + rule else it - rule }) }
@@ -334,7 +356,7 @@ fun EndedScreen(model: LudusModel) = Page("Table closed", "Home", model::leave) 
 }
 
 @Composable
-fun SettingsScreen(model: LudusModel, onCards: () -> Unit, onYou: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(model: LudusModel, onCards: () -> Unit, onYou: () -> Unit, onEmotes: () -> Unit, onBack: () -> Unit) {
     val c = model.choices
     val ink = LocalStyle.current.onPanel.c()
     val context = LocalContext.current
@@ -353,6 +375,12 @@ fun SettingsScreen(model: LudusModel, onCards: () -> Unit, onYou: () -> Unit, on
             Picks(listOf(0 to "Off", 1 to "Light", 2 to "Full"), c.vibration) { model.choose(c.copy(vibration = it)); Feel.land(true) }
             Flip("Sounds", "Silent whenever your phone is", c.sounds) { model.choose(c.copy(sounds = it)) }
             Flip("Shaking and flashing", "Turn this off for a calmer table that also uses less battery", c.lively) { model.choose(c.copy(lively = it)) }
+        }
+        Panel {
+            Title("Emotes", 19.sp, color = ink)
+            Say("You’ve got ${count(c.tray.size, "emote")} to hand. Choose from hundreds, or make your own.", color = ink)
+            Say(c.tray.filter { !it.word }.take(9).joinToString(" ") { it.what }, size = 24.sp, color = ink)
+            Push("Choose your emotes", Modifier.fillMaxWidth(), Kind.QUIET, 17.sp, onClick = onEmotes)
             Flip("Other people’s emotes", "Turn this off if they’re being unbearable", c.cheers) { model.choose(c.copy(cheers = it)) }
         }
         Panel {
@@ -375,7 +403,7 @@ fun SettingsScreen(model: LudusModel, onCards: () -> Unit, onYou: () -> Unit, on
     }
 }
 
-private fun count(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
+fun count(n: Int, what: String) = if (n == 1) "1 $what" else "$n ${what}s"
 
 @Composable
 fun CardsScreen(model: LudusModel, onBack: () -> Unit) {

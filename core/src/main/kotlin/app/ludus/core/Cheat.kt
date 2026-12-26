@@ -130,6 +130,9 @@ class Cheat(names: List<String>, house: Set<House>, random: Random) : Rules(name
         else -> "anything"
     }
 
+    // There's already a time limit on believing somebody's last card.
+    override fun awaited(): Set<Int> = if (closing > 0) emptySet() else setOf(turn)
+
     override fun think(who: Int): Plan? {
         if (busy) return null
         val l = last

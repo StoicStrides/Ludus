@@ -139,7 +139,7 @@ class President(names: List<String>, house: Set<House>, random: Random) : Rules(
             },
             if (over || gifts.isNotEmpty() || finished.size >= size - 1) -1 else turn, pile = pile.toList(), gone = gone, playable = can,
             need = giving?.second ?: need, together = if (giving != null) Together.ANY else Together.SAME, play = if (giving != null) Do.GIVE else Do.PLAY,
-            buttons = if (going && pile.isNotEmpty()) listOf(Button(Do.PASS, "Pass", can.isEmpty())) else emptyList(),
+            buttons = if (going && pile.isNotEmpty()) listOf(Button(Do.PASS, "Pass", hints && can.isEmpty())) else emptyList(),
             revolt = revolt, round = round,
             line = when {
                 over || finished.size >= size - 1 -> ""
@@ -147,12 +147,14 @@ class President(names: List<String>, house: Set<House>, random: Random) : Rules(
                 gifts.isNotEmpty() -> "${name(gifts.keys.first())} is picking cards to give away"
                 turn != me -> "${name(turn)}’s go"
                 pile.isEmpty() -> "You lead. Play anything"
-                can.isEmpty() -> "Nothing beats that. Pass"
+                hints && can.isEmpty() -> "Nothing beats that. Pass"
                 else -> "Your go. Beat ${Face.plural(pile.last().face.rank, need)}" + if (revolt) ", going down" else ""
             },
             ranking = ranking,
         )
     }
+
+    override fun awaited(): Set<Int> = if (gifts.isNotEmpty()) gifts.keys.toSet() else setOf(turn)
 
     override fun think(who: Int): Plan? {
         if (busy) return null

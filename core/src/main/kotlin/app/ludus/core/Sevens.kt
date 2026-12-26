@@ -58,17 +58,19 @@ class Sevens(names: List<String>, house: Set<House>, random: Random) : Rules(nam
             Game.SEVENS, me,
             all.map { p -> Place(hands[p].seenBy(p == me || over).sortedBy { it.face.code % 4 * 20 + if (it.face.rank == 14) 1 else it.face.rank }) },
             if (over) -1 else turn, pile = down.toList(), playable = can,
-            buttons = if (going && can.isEmpty()) listOf(Button(Do.PASS, "Pass", true)) else emptyList(),
+            buttons = if (going && (can.isEmpty() || !hints)) listOf(Button(Do.PASS, "Pass", hints)) else emptyList(),
             line = when {
                 over -> ""
                 turn != me -> "${name(turn)}’s go"
                 down.isEmpty() -> "You start, with the 7 of diamonds"
-                can.isEmpty() -> "You can’t go"
+                hints && can.isEmpty() -> "You can’t go"
                 else -> "Your go"
             },
             ranking = ranking,
         )
     }
+
+    override fun awaited(): Set<Int> = setOf(turn)
 
     override fun think(who: Int): Plan? {
         if (busy || who != turn) return null

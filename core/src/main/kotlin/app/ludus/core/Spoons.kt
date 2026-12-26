@@ -109,7 +109,7 @@ class Spoons(names: List<String>, house: Set<House>, random: Random) : Rules(nam
             hurt(living.maxBy { grabs[it] ?: Int.MAX_VALUE })
             return true
         }
-        if (House.HURRY !in house || now < passAt) return false
+        if (limit > 0 || House.HURRY !in house || now < passAt) return false
         for (p in living) if (p !in going) going[p] = spare(p)
         pass()
         return true
@@ -148,6 +148,10 @@ class Spoons(names: List<String>, house: Set<House>, random: Random) : Rules(nam
             ranking = ranking,
         )
     }
+
+    override fun awaited(): Set<Int> = if (closeAt > 0) emptySet() else (living - going.keys).toSet()
+    // It passes a card on, even for somebody who hasn't noticed that they've got four.
+    override fun force(who: Int): Act? = Act(Do.PLAY, listOf(spare(who).id))
 
     override fun think(who: Int): Plan? {
         if (lives[who] <= 0) return null

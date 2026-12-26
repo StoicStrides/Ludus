@@ -152,7 +152,7 @@ class Shithead(names: List<String>, house: Set<House>, random: Random) : Rules(n
             together = if (swapping) Together.SWAP else Together.SAME,
             buttons = buildList {
                 if (swapping && me in all && !ready[me]) add(Button(Do.READY, "Ready"))
-                if (going && pile.isNotEmpty()) add(Button(Do.TAKE, if (pile.size == 1) "Pick it up" else "Pick up ${pile.size}", can.isEmpty()))
+                if (going && pile.isNotEmpty()) add(Button(Do.TAKE, if (pile.size == 1) "Pick it up" else "Pick up ${pile.size}", hints && can.isEmpty()))
             },
             line = when {
                 over -> ""
@@ -160,7 +160,7 @@ class Shithead(names: List<String>, house: Set<House>, random: Random) : Rules(n
                 turn != me -> "${name(turn)}’s go"
                 blind(me) -> "Pick one and hope"
                 top == null || top == 2 -> "Your go. Play anything"
-                can.isEmpty() -> "Nothing goes. Pick them up"
+                hints && can.isEmpty() -> "Nothing goes. Pick them up"
                 top == 7 && low -> "Your go. 7 or lower"
                 else -> "Your go. Beat ${Face.plural(top!!, 1)}"
             },
@@ -177,6 +177,11 @@ class Shithead(names: List<String>, house: Set<House>, random: Random) : Rules(n
         rank == 8 && ghosts -> 20
         else -> rank
     }
+
+    override fun awaited(): Set<Int> = if (swapping) all.filterNot { ready[it] }.toSet() else setOf(turn)
+    // There's a lot to look at before the first card.
+    override fun allowed(who: Int) = if (swapping) limit * 2 else limit
+    override fun force(who: Int): Act? = if (swapping) Act(Do.READY) else super.force(who)
 
     override fun think(who: Int): Plan? {
         if (swapping) {

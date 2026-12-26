@@ -1,6 +1,8 @@
 package app.ludus
 
 import android.content.Context
+import app.ludus.core.Cheers
+import app.ludus.core.Emote
 import app.ludus.core.Game
 import app.ludus.core.Guise
 import app.ludus.core.House
@@ -28,6 +30,14 @@ data class Choices(
     val cheers: Boolean = true,
     /** Your own Poor Taste cards go in at every table you play at. */
     val own: Boolean = true,
+    /** How many seconds everyone gets for each go, for the games that have ever had a limit. */
+    val limits: Map<Game, Int> = emptyMap(),
+    /** Whether the cards that can be played are pointed out, when this phone's hosting. */
+    val hints: Boolean = true,
+    /** The emotes that are to hand during a game, in order. */
+    val tray: List<Emote> = Cheers.USUAL,
+    /** The ones that were made on this phone. */
+    val made: List<Emote> = emptyList(),
 )
 
 /** Everything that Ludus keeps. It's all in the app's own private folder on this phone. */
@@ -50,6 +60,8 @@ class Store(private val context: Context) {
                 prefs.getInt("bots", usual.bots), prefs.getInt("vibration", usual.vibration), prefs.getBoolean("sounds", true), prefs.getBoolean("lively", true),
                 prefs.getStringSet("learned", null).orEmpty().let { saved -> Game.entries.filter { it.name in saved }.toSet() },
                 Guise(prefs.getInt("who", 0), prefs.getInt("colour", 0)).takeIf { it.valid } ?: Guise(), prefs.getBoolean("cheers", true), prefs.getBoolean("own", true),
+                prefs.getString("limits", null).orEmpty().split(',').mapNotNull { one -> val (name, n) = one.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null; Game.entries.firstOrNull { it.name == name }?.let { it to (n.toIntOrNull() ?: 0) } }.toMap(),
+                prefs.getBoolean("hints", true), emotes("tray") ?: usual.tray, emotes("made").orEmpty(),
             )
         }
         set(value) = prefs.edit()
@@ -58,7 +70,14 @@ class Store(private val context: Context) {
             .putInt("vibration", value.vibration).putBoolean("sounds", value.sounds).putBoolean("lively", value.lively)
             .putStringSet("learned", value.learned.map { it.name }.toSet())
             .putInt("who", value.guise.who).putInt("colour", value.guise.colour).putBoolean("cheers", value.cheers).putBoolean("own", value.own)
+            .putString("limits", value.limits.entries.joinToString(",") { "${it.key.name}=${it.value}" }).putBoolean("hints", value.hints)
+            .putString("tray", value.tray.joinToString("\n")).putString("made", value.made.joinToString("\n"))
             .apply()
+
+    private fun emotes(key: String) = prefs.getString(key, null)?.lines()?.filter { it.isNotEmpty() }?.mapNotNull(Emote::of)
+
+    /** Every emote that comes with the app, a page at a time. */
+    val emotes: Map<String, List<Emote>> by lazy { context.assets.open("emotes.txt").bufferedReader().useLines { Emote.read(it) } }
 
     private inline fun <reified T : Enum<T>> pick(key: String, usual: T): T =
         enumValues<T>().firstOrNull { it.name == prefs.getString(key, null) } ?: usual
@@ -72,18 +91,19 @@ class Store(private val context: Context) {
     fun words(house: Set<House>): Words {
         val pack = context.assets.open("taste.txt").bufferedReader().useLines { Words.read(it, House.RUDE in house) }
         val all = if (choices.own) pack + Words.read(ownCards.lineSequence()).written() else pack
-        return all.copy(stale = prefs.getStringSet("stale", null).orEmpty().mapNotNull { it.toIntOrNull() }.toSet())
+        return all.copy(seen = Words.seen(known))
     }
 
     /** Your own cards, tidied up, for whoever's hosting. */
     val ownLines: List<String> get() = if (choices.own) Words.read(ownCards.lineSequence()).run { prompts + answers } else emptyList()
 
-    /** Remembers what has come up, as numbers that don't say what the cards were, so that the next game's are different. */
-    fun played(used: Set<Int>, all: Words) {
-        val stale = (all.stale + used)
-        // Once nearly everything has been round, only the latest ones count.
-        val fresh = { cards: List<String>, least: Int -> cards.count { Words.mark(it) !in stale } >= least }
-        val keep = if (fresh(all.answers, 90) && fresh(all.prompts, 20)) stale else used
-        prefs.edit().putStringSet("stale", keep.map { "$it" }.toSet()).apply()
-    }
+    /**
+     * Every card that has come up in front of this phone's player, in any game at anybody's table, with the latest first. They're
+     * kept as numbers that don't say what the cards were.
+     */
+    var known: List<Int>
+        get() = prefs.getString("known", null)?.split(',')?.mapNotNull { it.toIntOrNull() } ?: prefs.getStringSet("stale", null).orEmpty().mapNotNull { it.toIntOrNull() }
+        private set(value) = prefs.edit().putString("known", value.joinToString(",")).remove("stale").apply()
+
+    fun saw(marks: Collection<Int>) { known = (marks.reversed() + known).distinct().take(Words.MOST_SEEN) }
 }

@@ -6,12 +6,12 @@ import kotlin.random.Random
 data class Words(
     val prompts: List<String> = emptyList(),
     val answers: List<String> = emptyList(),
-    /** Cards that have come up lately, and shouldn't again until everything else has. They're kept as [mark]s. */
-    val stale: Set<Int> = emptySet(),
+    /** Cards that people here have seen before, as [mark]s, with how many others have been seen since. The lowest is the latest. */
+    val seen: Map<Int, Int> = emptyMap(),
     /** Which of them somebody at the table wrote. They go nearer the top, or they'd be lost among all the others. */
     val own: Set<String> = emptySet(),
 ) {
-    operator fun plus(more: Words) = Words((prompts + more.prompts).distinct(), (answers + more.answers).distinct(), stale + more.stale, own + more.own)
+    operator fun plus(more: Words) = Words((prompts + more.prompts).distinct(), (answers + more.answers).distinct(), latest(seen, more.seen), own + more.own)
 
     /** The same cards, as ones that were written by someone who's playing. */
     fun written() = copy(own = (prompts + answers).toSet())
@@ -19,6 +19,14 @@ data class Words(
     companion object {
         /** The most lines that anybody can bring with them. */
         const val MOST_OWN = 400
+
+        /** The most that anybody's phone remembers, or tells a host about. */
+        const val MOST_SEEN = 1_500
+
+        /** From a list that starts with whatever was seen last. */
+        fun seen(marks: List<Int>): Map<Int, Int> = HashMap<Int, Int>().also { for ((i, m) in marks.withIndex()) it.putIfAbsent(m, i) }
+
+        private fun latest(a: Map<Int, Int>, b: Map<Int, Int>) = if (b.isEmpty()) a else a + b.mapValues { (mark, ago) -> minOf(ago, a[mark] ?: ago) }
 
         /** Stands for a card without saying what it says, so that nobody else's jokes are kept on this phone. */
         fun mark(card: String) = card.hashCode()
@@ -50,7 +58,7 @@ class Taste(names: List<String>, house: Set<House>, random: Random, private val 
     /** Which of them have been turned over, in whatever order the judge likes. */
     private val opened = HashSet<Int>()
     private var openedAt = 0L
-    /** Every card that has come up, for next time. */
+    /** Every card that has come up in this game. */
     val used = HashSet<Int>()
     private var won = -1
     private var round = 0
@@ -59,8 +67,10 @@ class Taste(names: List<String>, house: Set<House>, random: Random, private val 
     private val judging: Boolean get() = order.isNotEmpty()
 
     private fun make(lines: List<String>, face: Face): ArrayDeque<Card> {
-        // The stale ones go to the bottom of the pack.
-        val (stale, fresh) = lines.shuffled(random).partition { Words.mark(it).let { m -> m in words.stale || m in used } }
+        // First whatever nobody here has ever seen, and then whatever was longest ago. The order's only rough, so that nothing comes round in step.
+        fun ago(card: String) = Words.mark(card).let { if (it in used) -1 else words.seen[it] ?: Int.MAX_VALUE }
+        val (old, fresh) = lines.shuffled(random).partition { ago(it) < Int.MAX_VALUE }
+        val stale = old.sortedByDescending(::ago).chunked(24).flatMap { it.shuffled(random) }
         val (own, rest) = fresh.partition { it in words.own }
         // Somewhere among the cards that even a short game gets through.
         val among = if (own.isEmpty()) 0 else maxOf(if (face == Face.Prompt) 4 else size * (HAND + 3) - own.size, own.size)
@@ -165,6 +175,8 @@ class Taste(names: List<String>, house: Set<House>, random: Random, private val 
             judging = judging, round = round, ranking = ranking,
         )
     }
+
+    override fun awaited(): Set<Int> = if (judging) setOf(turn) else (all - turn - given.keys).toSet()
 
     override fun think(who: Int): Plan? = when {
         busy -> null

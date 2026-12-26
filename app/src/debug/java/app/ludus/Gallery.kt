@@ -116,10 +116,13 @@ class Gallery(private val shelf: Shelf, private val out: File, private val words
             val names = List(n) { "P$it" }
             val rules = Rules.of(game, names, house, random, words())
             val seats = names.mapIndexed { i, s -> Seat("$i", s, bot = i > 0, place = i) }
+            // Some tables are in a hurry, and some have to work it out for themselves.
+            rules.hints = seed % 3 != 1; if (seed > 3) rules.limit = 9_000
+            var late = 0
             val stage = Stage(shelf, 1.75f)
             stage.dress(Style.of(Look.entries[(seed + game.ordinal) % 8], shelf)); stage.size(720f, if (seed % 2 == 0) 1600f else 1280f, 42f, 42f)
             var now = 0L; var yes = 0; var no = 0; var asked: Pair<List<Int>, app.ludus.core.Ask>? = null
-            fun tell() { stage.show(View(12, "0", if (seed == 3) "1" else "0", seats, game, house, rules.show(0), rules.beats.toList())); rules.beats.clear() }
+            fun tell() { late += rules.beats.count { it.fx == app.ludus.core.Fx.LATE && it.who == 0 }; stage.show(View(12, "0", if (seed == 3) "1" else "0", seats, game, house, hints = rules.hints, show = rules.view(0), beats = rules.beats.toList())); rules.beats.clear() }
             stage.onAct = { act -> if (rules.act(0, act, now)) { yes++; tell() } else { no++; if (no < 3) say("  refused $act in ${rules.show(0).line}") } }
             stage.onAsk = { cards, ask -> asked = cards to ask }
             rules.begin(now); tell()
@@ -145,7 +148,7 @@ class Gallery(private val shelf: Shelf, private val out: File, private val words
                 // The part of a card that isn't covered by the next one.
                 val card = can.randomOrNull(random)
                 if (card == null || random.nextInt(9) == 0) {
-                    s.buttons.randomOrNull(random)?.let { b -> stage.onAct(app.ludus.core.Act(b.act, if (b.act == Do.SNAP) s.pile.takeLast(1).map { it.id } else emptyList(), 500)) }
+                    s.buttons.randomOrNull(random)?.let { b -> if (b.act == Do.SNAP || b.act == Do.GRAB) stage.onAct(app.ludus.core.Act(b.act, if (b.act == Do.SNAP) s.pile.takeLast(1).map { it.id } else emptyList(), 500)) else stage.press(b.act) }
                     // A finger that wanders about without doing anything.
                     if (stage.down(random.nextInt(720).toFloat(), 1300f)) { stage.move(random.nextInt(720).toFloat(), 1305f); stage.cancel() }
                     continue
@@ -173,7 +176,7 @@ class Gallery(private val shelf: Shelf, private val out: File, private val words
                     if (stage.ready && s.asks.isNotEmpty() && random.nextBoolean()) { val who = stage.seatsAt().random(random); stage.poke(who.first, who.second) } else if (stage.ready) stage.play()
                 }
             }
-            say("${if (rules.over) "ok  " else "STUCK"} $game, $n players, seed $seed: $drags touches, $yes accepted, $no refused, $misses missed, ${now / 60_000} min")
+            say("${if (rules.over) "ok  " else "STUCK"} $game, $n players, seed $seed: $drags touches, $yes accepted, $no refused, $misses missed, $late late, ${now / 60_000} min")
         }
     }
 
@@ -190,13 +193,15 @@ class Gallery(private val shelf: Shelf, private val out: File, private val words
         val names = listOf("Alex", "Biscuit", "Mabel", "Gravy", "Dodger", "Nettle", "Otis", "Pickle").take(players)
         val words = if (game == Game.TASTE) words() else Words()
         val rules = Rules.of(game, names, game.house.filter { it.usual }.toSet(), Random(seed), words)
+        // Higher numbers are for looking at the clocks, and at a table that gives nothing away.
+        if (seed >= 50) rules.limit = 12_000; rules.hints = seed < 80
         val seats = names.mapIndexed { i, s -> Seat("$i", s, bot = guises[i].who == Guise.ROBOT, place = i, guise = guises[i]) }
         val stage = Stage(shelf, 1.75f)
         stage.dress(Style.of(look, shelf))
         stage.size(w.toFloat(), h.toFloat(), 42f, 42f)
         var now = 0L
         fun tell() {
-            stage.show(View(12, "0", "0", seats, game, game.house.filter { it.usual }.toSet(), rules.show(0), rules.beats.toList()))
+            stage.show(View(12, "0", "0", seats, game, game.house.filter { it.usual }.toSet(), hints = rules.hints, show = rules.view(0), beats = rules.beats.toList()))
             rules.beats.clear()
         }
         rules.begin(now); tell()
@@ -220,7 +225,7 @@ class Gallery(private val shelf: Shelf, private val out: File, private val words
             stage.step(0.02f)
             if (wait >= 0) {
                 wait -= 0.02f
-                if (name == "GONE" && wait > 0 && wait < 0.36f) { stage.cheer("0", (wait * 50).toInt() % 22, 1); stage.cheer("2", 3, 2) }
+                if (name == "GONE" && wait > 0 && wait < 0.36f) { val e = app.ludus.core.Emote(listOf("🎉", "Bollocks!", "🐔", "🍆")[(wait * 50).toInt() % 4], move = app.ludus.core.Move.entries[(wait * 50).toInt() % 6]); stage.cheer("0", e, 1); stage.cheer("2", app.ludus.core.Cheers.CLOWN, 2) }
                 if (wait < 0) { save("$game-$look-$name", picture(w, h) { stage.draw(it) }); say("$game $look $name line='${rules.show(0).line}'"); if (++shot > 0 && moments.isEmpty()) return }
             }
             if (rules.over && wait < 0) { say("$game $look never saw $moments"); return }

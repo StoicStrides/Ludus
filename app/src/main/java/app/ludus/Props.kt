@@ -6,7 +6,6 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
-import app.ludus.core.Cheers
 
 /** Things on the table that aren't cards. Each is drawn around the middle of a box that's one unit tall. */
 object Props {
@@ -56,18 +55,3 @@ object Props {
         c.restore()
     }
 }
-
-/** A way of making a scene. [what] is an emoji, or something to shout. */
-class Emote(val what: String, val says: String, val noise: Feel.Noise? = null) {
-    val word: Boolean get() = what[0].isLetter()
-}
-
-/** In the order of [Cheers], and then the ones that are shouted. */
-val EMOTES = listOf(
-    Emote("😂", "laugh", Feel.Noise.HAHA), Emote("💀", "skull", Feel.Noise.BONE), Emote("🖕", "middle finger", Feel.Noise.NOPE), Emote("🤡", "clown", Feel.Noise.HONK),
-    Emote("💩", "poo", Feel.Noise.SPLAT), Emote("🍆", "aubergine", Feel.Noise.BOING), Emote("🍑", "peach", Feel.Noise.BOING), Emote("🤮", "being sick", Feel.Noise.SPLASH),
-    Emote("😭", "crying", Feel.Noise.SOB), Emote("🔥", "fire", Feel.Noise.WHOOSH), Emote("👏", "clap", Feel.Noise.CLAP), Emote("🐔", "chicken", Feel.Noise.CLUCK),
-    Emote("💨", "fart", Feel.Noise.FART), Emote("📢", "air horn", Feel.Noise.HORN), Emote("🎺", "sad trombone", Feel.Noise.WOMP), Emote("😴", "snore", Feel.Noise.SNORE),
-    Emote("❤️", "heart", Feel.Noise.KISS), Emote("😎", "sunglasses", Feel.Noise.DING),
-    Emote("Bollocks!", "shout bollocks", Feel.Noise.SHOUT), Emote("Hurry up!", "shout hurry up", Feel.Noise.SHOUT), Emote("Skill issue", "shout skill issue", Feel.Noise.SHOUT), Emote("Get in!", "shout get in", Feel.Noise.SHOUT),
-)

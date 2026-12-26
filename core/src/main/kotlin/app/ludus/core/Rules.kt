@@ -25,6 +25,14 @@ abstract class Rules(val names: List<String>, protected val house: Set<House>, p
     /** How long a message could still be on its way from the slowest phone. */
     var slack = 0L
 
+    /** How long everyone gets for each thing they have to do, or 0 if they can take all day. */
+    var limit = 0L
+    /** Whether players are told what they can play, rather than having to work it out. */
+    var hints = true
+    /** How long is left for each of the people that the game's waiting for. */
+    private val clocks = HashMap<Int, Long>()
+    private var woundAt = 0L
+
     protected var now = 0L
     protected var turn = 0
     protected var step = 1
@@ -45,22 +53,57 @@ abstract class Rules(val names: List<String>, protected val house: Set<House>, p
             changed = true
         }
         if (!over && !busy && idle()) changed = true
+        wind()
+        // A move that's still on its way counts, so nobody loses out by having a slow connection.
+        val late = clocks.entries.filter { it.value < -slack - 250 }.map { it.key }
+        for (who in late) if (!busy && who in clocks) force(who)?.let { act ->
+            val before = beats.size
+            if (does(who, act)) { beats.add(before, Beat(Fx.LATE, who)); clocks.remove(who); changed = true }
+        }
+        if (late.isNotEmpty()) wind()
         if (changed) version++
         return changed
     }
+
+    /** Works out who's being waited for, and takes the time that has passed off their clocks. */
+    private fun wind() {
+        val passed = (now - woundAt).coerceIn(0, 1_000)
+        woundAt = now
+        if (limit <= 0 || over) return clocks.clear()
+        // Nobody's clock runs while everyone's watching something happen.
+        if (busy) return
+        val wanted = awaited()
+        clocks.keys.retainAll(wanted)
+        for (who in wanted) clocks[who] = clocks[who]?.minus(passed) ?: allowed(who)
+    }
+
+    /** Everyone who has to do something before the game can go on. */
+    protected open fun awaited(): Set<Int> = emptySet()
+    protected open fun allowed(who: Int): Long = limit
+    /** What happens for somebody who has run out of time. */
+    protected open fun force(who: Int): Act? = generateSequence { think(who)?.act }.take(40).firstOrNull { it.what in MOVES }
+
+    protected fun clock(who: Int): Clock? = if (busy || over) null else clocks[who]?.let { Clock(it.coerceAtLeast(0).toInt(), allowed(who).toInt()) }
 
     /** Says whether [act] was allowed, and does it if so. */
     fun act(who: Int, act: Act, time: Long): Boolean {
         now = time
         if (over || who !in all || act.cards.size > 60 || act.cards.toSet().size != act.cards.size) return false
-        return does(who, act).also { if (it) version++ }
+        return does(who, act).also {
+            if (!it) return@also
+            version++
+            if (act.what in MOVES) clocks.remove(who)
+            wind()
+        }
     }
 
     fun begin(time: Long) {
         now = time
+        woundAt = time
         version++
         deal()
         beat(Fx.DEAL)
+        wind()
     }
 
     protected fun beat(fx: Fx, who: Int = -1, whom: Int = -1, n: Int = 0) {
@@ -98,6 +141,8 @@ abstract class Rules(val names: List<String>, protected val house: Set<House>, p
     /** Anything that happens just because time passes. */
     protected open fun idle(): Boolean = false
     abstract fun show(me: Int): Show
+    /** The same, with everybody's clocks. */
+    fun view(me: Int): Show = show(me).let { s -> if (clocks.isEmpty()) s else s.copy(places = s.places.mapIndexed { p, place -> place.copy(clock = clock(p)) }) }
 
     /** What a computer in this place would do next. It's only asked once for each change. */
     fun plan(who: Int): Plan? = if (over) null else think(who)
@@ -107,6 +152,9 @@ abstract class Rules(val names: List<String>, protected val house: Set<House>, p
     protected fun chance(p: Double) = random.nextDouble() < p
 
     companion object {
+        /** The things that get on with the game, and start the clock again if there's more to do. */
+        private val MOVES = setOf(Do.PLAY, Do.READY, Do.TAKE, Do.DRAW, Do.PASS, Do.GIVE, Do.PICK)
+
         fun of(game: Game, names: List<String>, house: Set<House>, random: Random, words: Words = Words()): Rules = when (game) {
             Game.SHITHEAD -> Shithead(names, house, random)
             Game.RIOT -> Riot(names, house, random)
