@@ -269,6 +269,12 @@ fun <T> Picks(options: List<Pair<T, String>>, chosen: T, onPick: (T) -> Unit) = 
     }
 }
 
+/**
+ * What an animation should use for the time. A phone counts from when it was last turned off, and after a few days that's too
+ * big a number to say anything smaller than a twentieth of a second.
+ */
+fun seconds(nanos: Long) = nanos % 1_000_000_000_000L / 1e9f
+
 /** The table behind the menus. */
 @Composable
 fun Table(modifier: Modifier = Modifier) {
@@ -276,9 +282,9 @@ fun Table(modifier: Modifier = Modifier) {
     val density = LocalDensity.current.density
     val back = remember(s.look) { Backdrop(s) }
     var time by remember { mutableFloatStateOf(0f) }
-    if (!stillness) LaunchedEffect(Unit) {
+    if (!stillness) LaunchedEffect(back) {
         val start = withInfiniteAnimationFrameNanos { it }
-        while (true) withInfiniteAnimationFrameNanos { time = (it - start) / 1e9f }
+        while (true) withInfiniteAnimationFrameNanos { val t = (it - start) / 1e9f; if (back.due(t, Tilt.x, Tilt.y)) time = t }
     }
     Canvas(modifier.fillMaxSize()) { drawIntoCanvas { back.draw(it.nativeCanvas, size.width, size.height, density, time, Tilt.x, Tilt.y, android.graphics.Color.WHITE, 0f) } }
 }

@@ -21,6 +21,9 @@ object Folk {
     private val pen = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
 
+    /** Whether they've got something that never stops moving, like wings. */
+    fun fidgets(guise: Guise) = when (Who.entries.getOrNull(guise.who)) { Who.BUNNY, Who.ANGEL, Who.ALIEN, Who.GHOST, Who.ROBOT -> true; else -> false }
+
     private fun shape(what: Path.() -> Unit): Path = path.apply { reset(); what() }
 
     /**

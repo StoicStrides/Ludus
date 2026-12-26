@@ -55,7 +55,7 @@ class Maid(names: List<String>, house: Set<House>, random: Random) : Rules(names
         val card = hands[whom].firstOrNull { listOf(it.id) == act.cards } ?: return false
         return when (act.what) {
             Do.POINT -> {
-                if (pointing == card.id || now - pointedAt < 60) return false
+                if (pointing == card.id || now - pointedAt < 110) return false
                 pointing = card.id
                 pointedAt = now
                 true

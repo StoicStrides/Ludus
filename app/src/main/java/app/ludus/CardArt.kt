@@ -164,7 +164,13 @@ class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
     private val done = ConcurrentHashMap<Any, Bitmap>()
     private val pictures = ConcurrentHashMap<String, Bitmap>()
 
-    fun front(face: Face, text: String?): Bitmap = if (face.pack == Pack.TEXT) done.getOrPut(text.orEmpty() to face.code) { paint((wide * 1.6f).toInt()) { words(face, text.orEmpty()) } }
+    private fun name(face: Face, text: String?): Any = if (face.pack == Pack.TEXT) text.orEmpty() to face.code else face.code
+
+    /** The picture of a card, if it's been painted. */
+    fun ready(face: Face, text: String?): Bitmap? = done[name(face, text)]
+
+    /** The picture of a card, painted now if it has to be. That takes longer than a frame, so [ask] for it first if there's time. */
+    fun front(face: Face, text: String?): Bitmap = if (face.pack == Pack.TEXT) done.getOrPut(name(face, text)) { paint((wide * 1.6f).toInt()) { words(face, text.orEmpty()) } }
     else done.getOrPut(face.code) { paint(wide) { front(face) } }
 
     val back: Bitmap by lazy { paint(wide) { back() } }
@@ -178,16 +184,24 @@ class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
         }
     }
 
-    /** Forgets the cards with writing on, which are never the same twice. */
-    fun forgetWords() = done.keys.removeAll { it is Pair<*, *> }
+    /** Forgets the cards with writing on, which are never the same twice, apart from the ones that are still in somebody's hand. */
+    fun forgetWords(except: Collection<String>) = done.keys.removeAll { it is Pair<*, *> && it.first !in except }
 
-    /** Paints [faces] before they're needed. Call it off the main thread. */
-    fun warm(faces: Collection<Face>) { back; shadow; faces.forEach { front(it, null) } }
+    /** Nobody's going to look at these any more, so the rest needn't be painted. */
+    fun rest() { resting = true }
+    @Volatile private var resting = false
+
+    /** Gets a card painted on another thread. */
+    fun ask(face: Face, text: String?) = PAINTER.execute { if (!resting) runCatching { front(face, text) } }
+
+    /** Paints a whole pack while there's nothing better to do. Any that are asked for in the meantime go in between. */
+    fun warm(faces: Iterator<Face>) { if (faces.hasNext()) PAINTER.execute { if (!resting) { runCatching { front(faces.next(), null) }; warm(faces) } } }
 
     private fun paint(w: Int, what: Brush.() -> Unit): Bitmap {
         val b = Bitmap.createBitmap(w, (w * TALL).toInt(), Bitmap.Config.ARGB_8888)
         Brush(Canvas(b), w.toFloat()).what()
         b.setHasMipMap(true)
+        b.prepareToDraw()
         return b
     }
 
@@ -723,6 +737,8 @@ class CardArt(private val shelf: Shelf, val style: Style, val wide: Int) {
     }
 
     companion object {
+        /** Paints cards while the main thread gets on with moving them. */
+        private val PAINTER = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "ludus-paint").apply { isDaemon = true; priority = Thread.NORM_PRIORITY - 1 } }
         /** How much taller than wide a card is. */
         const val TALL = 1.42f
         const val PAD = 0.24f

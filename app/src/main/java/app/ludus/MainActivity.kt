@@ -14,6 +14,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(DARK, DARK)
+        fastest()
         // What shows behind everything while the first picture is being drawn.
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Style.of(model.choices.look, Shelf(this)).deep))
         setContent {
@@ -24,6 +25,15 @@ class MainActivity : ComponentActivity() {
                 LudusApp(model)
             }
         }
+    }
+
+    /** Asks for the most frames a second that the screen can do without changing how sharp it is. Left alone, some phones only give an app 60. */
+    private fun fastest() {
+        val screen = display ?: return
+        val now = screen.mode
+        val best = screen.supportedModes.filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }.maxByOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId; preferredRefreshRate = best.refreshRate }
+        if (android.os.Build.VERSION.SDK_INT >= 35) window.setFrameRatePowerSavingsBalanced(false)
     }
 
     private companion object {

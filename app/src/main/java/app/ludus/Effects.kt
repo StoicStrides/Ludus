@@ -5,9 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.RadialGradient
 import android.graphics.RectF
-import android.graphics.Shader
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -25,9 +23,9 @@ class Effects(private val style: Style, private val d: Float) {
         val color: Int, val bit: Bit, val fall: Float, val drag: Float, var turn: Float, val spin: Float, val path: Path?,
     )
     private class Wave(val x: Float, val y: Float, val color: Int, val far: Float, val life: Float, val thick: Float) { var age = 0f }
-    private class Pop(val x: Float, val y: Float, val text: String, val color: Int, val size: Float) { var age = 0f }
-    private class Banner(val text: String, val under: String?, val color: Int, val y: Float, val hold: Float) { var age = 0f }
-    class Bubble(val text: String, val hold: Float) { var age = 0f }
+    private class Pop(val x: Float, val y: Float, val text: String, val color: Int, val size: Float) { var age = 0f; val kept = Kept() }
+    private class Banner(val text: String, val under: String?, val color: Int, val y: Float, val hold: Float) { var age = 0f; val kept = Kept() }
+    class Bubble(val text: String, val hold: Float) { var age = 0f; val kept = Kept() }
 
     private val specks = ArrayList<Speck>()
     private val waves = ArrayList<Wave>()
@@ -37,6 +35,9 @@ class Effects(private val style: Style, private val d: Float) {
     private val random = Random.Default
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val box = RectF()
+    private val room = RectF()
+    private val halos = Halos()
+    private val shard = Path().apply { moveTo(-1f, 0.5f); lineTo(0.2f, -1f); lineTo(1f, 0.7f); close() }
 
     private var shaking = 0f
     var shakeX = 0f; private set
@@ -146,15 +147,12 @@ class Effects(private val style: Style, private val d: Float) {
                     p.color = fade(blend(s.color, Color.WHITE, 0.5f * (1 - t)), a); c.drawCircle(s.x, s.y, r, p)
                 }
                 Bit.SMOKE -> {
-                    val r = s.size * (1 + t * 2.6f)
-                    p.shader = RadialGradient(s.x, s.y, r, fade(s.color, (1 - t) * (t * 8).coerceAtMost(1f)), 0, Shader.TileMode.CLAMP)
-                    p.color = Color.BLACK
-                    c.drawCircle(s.x, s.y, r, p)
+                    halos.draw(c, Halo.PUFF, s.x, s.y, s.size * (1 + t * 2.6f), s.color, (1 - t) * (t * 8).coerceAtMost(1f))
                 }
                 Bit.CONFETTI, Bit.SHARD -> {
                     val flat = if (s.bit == Bit.SHARD) 1f else abs(cos(s.turn * 0.03f)).coerceAtLeast(0.12f)
                     c.save(); c.translate(s.x, s.y); c.rotate(s.turn)
-                    if (s.bit == Bit.SHARD) c.drawPath(Path().apply { moveTo(-s.size, s.size * 0.5f); lineTo(s.size * 0.2f, -s.size); lineTo(s.size, s.size * 0.7f); close() }, p)
+                    if (s.bit == Bit.SHARD) { c.scale(s.size, s.size); c.drawPath(shard, p) }
                     else c.drawOval(-s.size, -s.size * flat, s.size, s.size * flat, p)
                     c.restore()
                 }
@@ -199,7 +197,10 @@ class Effects(private val style: Style, private val d: Float) {
         for (o in pops) {
             val t = o.age / 1.15f
             val grow = if (t < 0.18f) springy(t / 0.18f) else 1f
-            letters(c, o.text, o.x.coerceIn(30 * d, w - 30 * d), o.y - 46 * d * (1 - (1 - t) * (1 - t)), o.size * grow.coerceAtLeast(0.01f), o.color, ((1 - t) * 3f).coerceAtMost(1f), w * 0.6f)
+            c.save(); c.translate(o.x.coerceIn(30 * d, w - 30 * d), o.y - 46 * d * (1 - (1 - t) * (1 - t))); c.scale(grow.coerceAtLeast(0.01f), grow.coerceAtLeast(0.01f))
+            room.set(-w * 0.36f, -o.size * 1.2f, w * 0.36f, o.size * 1.2f)
+            o.kept.draw(c, room, 0f, Kept.NEVER, null, ((1 - t) * 3f).coerceAtMost(1f)) { letters(it, o.text, 0f, 0f, o.size, o.color, 1f, w * 0.6f) }
+            c.restore()
         }
         for (b in banners) {
             val into = (b.age / 0.26f).coerceAtMost(1f)
@@ -208,16 +209,18 @@ class Effects(private val style: Style, private val d: Float) {
             val a = (into * 1.6f).coerceAtMost(1f) * (1 - out)
             c.save()
             c.translate(w / 2, b.y); c.scale(s, s)
-            c.rotate(if (style.look == Look.CLASSIC) 0f else -4f + 3f * (1 - into))
-            letters(c, b.text, 0f, 0f, 62 * d, b.color, a, w * 0.9f)
-            b.under?.let { letters(c, it, 0f, 48 * d, 22 * d, style.chalk, a, w * 0.85f) }
+            if (style.look != Look.CLASSIC) c.rotate(3f * (1 - into))
+            room.set(-w * 0.54f, -88 * d, w * 0.54f, 104 * d)
+            b.kept.draw(c, room, 0f, Kept.NEVER, null, a) {
+                // It's kept at the angle that it ends up at, so that it's as sharp as it can be while it's being read.
+                if (style.look != Look.CLASSIC) it.rotate(-4f)
+                letters(it, b.text, 0f, 0f, 62 * d, b.color, 1f, w * 0.9f)
+                b.under?.let { under -> letters(it, under, 0f, 48 * d, 22 * d, style.chalk, 1f, w * 0.85f) }
+            }
             c.restore()
         }
         if (flash > 0) { p.reset(); p.color = fade(flashColor, flash); c.drawRect(-w, -h, w * 2, h * 2, p) }
     }
-
-    /** Something shouted, in the middle of wherever the canvas has been moved to. */
-    fun shout(c: Canvas, text: String, size: Float, alpha: Float, most: Float) = letters(c, text, 0f, 0f, size, style.good, alpha, most)
 
     /** Overshoots, and then settles at 1. */
     private fun springy(t: Float) = 1 - exp(-5 * t) * cos(9 * t)
@@ -225,6 +228,13 @@ class Effects(private val style: Style, private val d: Float) {
     /** A speech bubble with its tail pointing at ([x], [y]), which is below it or above it. */
     fun drawBubble(c: Canvas, b: Bubble, x: Float, y: Float, below: Boolean, w: Float) {
         val s = (springy((b.age / 0.22f).coerceAtMost(1f)) * ((b.hold - b.age) / 0.14f).coerceIn(0f, 1f)).coerceAtLeast(0.01f)
+        c.save(); c.scale(s, s, x, y)
+        if (below) room.set(0f, y - 4 * d, w, y + 56 * d) else room.set(0f, y - 56 * d, w, y + 4 * d)
+        b.kept.draw(c, room, 0f, Kept.NEVER, x to y) { bubble(it, b, x, y, below, w) }
+        c.restore()
+    }
+
+    private fun bubble(c: Canvas, b: Bubble, x: Float, y: Float, below: Boolean, w: Float) {
         p.reset(); p.isAntiAlias = true
         style.body.on(p)
         p.textSize = 16 * d
@@ -233,7 +243,6 @@ class Effects(private val style: Style, private val d: Float) {
         val half = tw / 2 + 13 * d
         val mid = x.coerceIn(half + 6 * d, w - half - 6 * d)
         val top = if (below) y + 10 * d else y - 44 * d
-        c.save(); c.scale(s, s, x, y)
         box.set(mid - half, top, mid + half, top + 34 * d)
         val fill = if (style.look == Look.NEON) style.panel else style.paper.let { if (style.look == Look.LIVELY) Color.WHITE else it }
         val path = Path().apply {
@@ -244,6 +253,5 @@ class Effects(private val style: Style, private val d: Float) {
         if (style.look == Look.NEON || style.pale || style.look == Look.CASINO) { p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * d; p.color = if (style.pale) style.ink else style.accent; c.drawPath(path, p); p.style = Paint.Style.FILL }
         p.color = if (style.look == Look.NEON) style.onPanel else style.ink; p.textAlign = Paint.Align.CENTER
         c.drawText(b.text, mid, box.centerY() - (p.ascent() + p.descent()) / 2, p)
-        c.restore()
     }
 }

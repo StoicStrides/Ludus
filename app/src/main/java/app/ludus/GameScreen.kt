@@ -27,7 +27,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,7 +46,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.FrameRateCategory
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.preferredFrameRate
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -98,7 +102,9 @@ fun GameScreen(model: LudusModel, onRules: (Game) -> Unit, onEmotes: () -> Unit,
 
     BoxWithConstraints(Modifier.fillMaxSize().background(style.deep.c())) {
         val w = constraints.maxWidth; val h = constraints.maxHeight
-        val top = WindowInsets.safeDrawing.getTop(density); val bottom = WindowInsets.safeDrawing.getBottom(density)
+        // Not the keyboard, which can come up while somebody's making an emote. The table stays where it is, underneath.
+        val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        val top = edges.getTop(density); val bottom = edges.getBottom(density)
         remember(w, h, top, bottom, style) { stage.size(w.toFloat(), h.toFloat(), top.toFloat(), bottom.toFloat()) }
         DisposableEffect(model) {
             // Whatever happened before this screen was here has been and gone.
@@ -110,11 +116,16 @@ fun GameScreen(model: LudusModel, onRules: (Game) -> Unit, onEmotes: () -> Unit,
         LaunchedEffect(Unit) {
             var last = 0L
             while (true) withInfiniteAnimationFrameNanos { now ->
-                if (last > 0) { stage.tiltX = Tilt.x; stage.tiltY = Tilt.y; stage.step((now - last) / 1e9f); if (stage.restless) frame = now }
+                if (last > 0) {
+                    stage.tiltX = Tilt.x; stage.tiltY = Tilt.y; stage.step((now - last) / 1e9f)
+                    // Cards that fly get every frame the screen can show. When there's only blinking and swaying, 60 a second is
+                    // as good, and keeps the phone cool. A hot phone slows itself down.
+                    if (stage.busy || stage.restless && now - frame > 15_000_000) frame = now
+                }
                 last = now
             }
         }
-        Canvas(Modifier.fillMaxSize().pointerInput(stage) {
+        Canvas(Modifier.fillMaxSize().preferredFrameRate(FrameRateCategory.High).pointerInput(stage) {
             awaitEachGesture {
                 val first = awaitFirstDown()
                 val mine = stage.down(first.position.x, first.position.y)
@@ -228,7 +239,7 @@ private fun BoxScope.Hud(stage: Stage, show: Show, view: View) {
 private fun BoxScope.SnapButton(stage: Stage, show: Show) {
     if (show.buttons.isEmpty()) return
     val density = LocalDensity.current
-    val bottom = with(density) { WindowInsets.safeDrawing.getBottom(this).toDp() }
+    val bottom = with(density) { WindowInsets.systemBars.union(WindowInsets.displayCutout).getBottom(this).toDp() }
     // The moment it's touched is what counts, so it can't wait for the finger to come up again.
     Box(Modifier.align(Alignment.BottomCenter).padding(18.dp, 0.dp, 18.dp, bottom + 14.dp).fillMaxWidth().height(158.dp).pointerInput(stage) {
         awaitEachGesture {
@@ -248,7 +259,7 @@ private fun BoxScope.GrabButton(stage: Stage, show: Show, hot: Boolean) {
     if (stage.grabbed && open) return
     var time by remember { mutableLongStateOf(0L) }
     if (open && !stillness) LaunchedEffect(Unit) { while (true) withInfiniteAnimationFrameNanos { time = it } }
-    val beat = if (open) 1f + 0.05f * kotlin.math.sin(time / 1e9f * 16f) else 1f
+    val beat = if (open) 1f + 0.05f * kotlin.math.sin(seconds(time) * 16f) else 1f
     Box(
         Modifier.align(Alignment.BottomCenter).offset { IntOffset(0, (42.dp.toPx() - stage.buttonsY).toInt()) }.padding(horizontal = if (open) 16.dp else 56.dp).fillMaxWidth().height(84.dp)
             .graphicsLayer { scaleX = beat; scaleY = beat }.semantics { contentDescription = "Grab a spoon"; role = Role.Button; onClick { stage.grab(); true } },
@@ -311,7 +322,7 @@ private fun BoxScope.Results(model: LudusModel, view: View, show: Show) {
         ready && show.over, Modifier.align(Alignment.BottomCenter),
         enter = if (stillness) fadeIn() else slideInVertically(spring(0.7f, 300f)) { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut(),
     ) {
-        val bottom = with(LocalDensity.current) { WindowInsets.safeDrawing.getBottom(this).toDp() }
+        val bottom = with(LocalDensity.current) { WindowInsets.systemBars.union(WindowInsets.displayCutout).getBottom(this).toDp() }
         Panel(Modifier.padding(14.dp, 0.dp, 14.dp, bottom + 12.dp).widthIn(max = 480.dp).fillMaxWidth()) {
             val first = show.ranking.firstOrNull() ?: 0
             val last = show.ranking.lastOrNull()

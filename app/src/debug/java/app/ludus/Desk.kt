@@ -41,7 +41,7 @@ fun main(args: Array<String>) {
     context.declaredFields.first { it.type == session }.apply { isAccessible = true }.set(fake, session.getDeclaredConstructor().apply { isAccessible = true }.newInstance())
     Class.forName("com.android.layoutlib.bridge.impl.RenderAction").declaredFields.first { it.type == context && java.lang.reflect.Modifier.isStatic(it.modifiers) }.apply { isAccessible = true }.set(null, fake)
     val fonts = R.font::class.java.fields.associate { it.getInt(null) to it.name }
-    val shelf = Shelf({ Typeface.createFromFile(File(app, "res/font/${fonts.getValue(it)}.ttf")) }, { File(app, "assets/$it").inputStream() })
+    val shelf = Shelf({ id, weight -> File(app, "res/font/${fonts.getValue(id)}.ttf").let { if (weight == 0) Typeface.createFromFile(it) else Shelf.heavy(android.graphics.fonts.Font.Builder(it), weight) } }, { File(app, "assets/$it").inputStream() })
     val allow = Class.forName("android.graphics.BaseCanvas").declaredMethods.first { "HwFeaturesInSwMode" in it.name && it.parameterTypes.toList() == listOf(java.lang.Boolean.TYPE) }.apply { isAccessible = true }
     val house = House.entries.toSet()
     Gallery(shelf, File(out), { File(app, "assets/taste.txt").useLines { Words.read(it, House.RUDE in house) } }, ::println) { w, h, draw ->

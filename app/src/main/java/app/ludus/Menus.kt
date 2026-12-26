@@ -106,7 +106,7 @@ private fun Fan(game: Game, away: () -> Float, modifier: Modifier) {
     val wide = 132.dp
     val art = remember(s.look) { CardArt(Shelf(context), s, (132 * density).toInt()) }
     var time by remember { mutableFloatStateOf(0f) }
-    if (!stillness) LaunchedEffect(Unit) { while (true) withInfiniteAnimationFrameNanos { time = it / 1e9f } }
+    if (!stillness) LaunchedEffect(Unit) { while (true) withInfiniteAnimationFrameNanos { time = seconds(it) } }
     val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG) }
     Canvas(modifier) {
         val cw = minOf(wide.toPx(), size.height * 0.47f); val ch = cw * CardArt.TALL

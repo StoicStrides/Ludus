@@ -59,6 +59,10 @@ class Updater(private val context: Context, private val post: (() -> Unit) -> Un
         }
     }
 
+    /** Whether there's a game on, which comes first. */
+    var playing = false
+        set(value) { field = value; fetch?.ahead = if (value) 1 else Update.AHEAD }
+
     /** Another phone says what it's got. */
     fun offered(from: Wire, it: Message.Other) {
         if (it.build <= copy.build || it.size !in 1..Update.MOST || state == State.READY || state == State.CHECKING) return
@@ -67,7 +71,7 @@ class Updater(private val context: Context, private val post: (() -> Unit) -> Un
         if (going != null && going.build == it.build && going.size == it.size) { state = State.FETCHING; return going.begin(from::send) }
         drop()
         size = it.size
-        fetch = Update.Fetch(it.build, it.size) { bytes -> out?.write(bytes) }
+        fetch = Update.Fetch(it.build, it.size) { bytes -> out?.write(bytes) }.also { f -> if (playing) f.ahead = 1 }
         state = State.OFFERED
     }
 

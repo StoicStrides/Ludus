@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.graphics.fonts.Font as PrintedFont
+import android.graphics.fonts.FontFamily as PrintedFamily
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
@@ -15,17 +17,20 @@ import java.io.InputStream
 /** The themes. Each phone has its own, whatever the others are using. */
 enum class Look(val title: String) { CLASSIC("Classic"), LIVELY("Personality"), NEON("Neon"), PUB("Pub"), CASINO("Casino"), DOODLE("Doodle"), PIXEL("Pixel"), FESTIVE("Festive") }
 
-/** A typeface, along with how heavy it should be if it comes in several weights. */
-class Type(val face: Typeface, private val weight: Int = 0) {
-    fun on(paint: Paint) {
-        paint.typeface = face
-        paint.fontVariationSettings = if (weight > 0) "'wght' $weight" else null
-    }
-}
+/**
+ * A typeface that's already as heavy as it should be. Asking a [Paint] to change the weight instead has Android make a whole new
+ * typeface, every time, and every letter has to be drawn again for it.
+ */
+class Type(val face: Typeface) { fun on(paint: Paint) { paint.typeface = face } }
 
-/** Where the typefaces and pictures come from. */
-class Shelf(val font: (Int) -> Typeface, val open: (String) -> InputStream) {
-    constructor(context: Context) : this(context.resources::getFont, context.assets::open)
+/** Where the typefaces and pictures come from. A typeface's weight is 0 if it only comes in one. */
+class Shelf(val font: (Int, Int) -> Typeface, val open: (String) -> InputStream) {
+    constructor(context: Context) : this({ id, weight -> if (weight == 0) context.resources.getFont(id) else heavy(PrintedFont.Builder(context.resources, id), weight) }, context.assets::open)
+
+    companion object {
+        fun heavy(font: PrintedFont.Builder, weight: Int): Typeface =
+            Typeface.CustomFallbackBuilder(PrintedFamily.Builder(font.setFontVariationSettings("'wght' $weight").build()).build()).setSystemFallback("sans-serif").build()
+    }
 }
 
 /** Everything about a theme that isn't a drawing: its colours, its lettering, and how its cards move. */
@@ -78,7 +83,7 @@ class Style(
         fun of(look: Look, shelf: Shelf): Style = made.getOrPut(look) { make(look, shelf) }
 
         private fun make(look: Look, shelf: Shelf): Style {
-            fun type(id: Int, weight: Int = 0) = Type(shelf.font(id), weight)
+            fun type(id: Int, weight: Int = 0) = Type(shelf.font(id, weight))
             return when (look) {
                 // The baize, white and Windows blue of a solitaire game on a rainy afternoon.
                 Look.CLASSIC -> Style(

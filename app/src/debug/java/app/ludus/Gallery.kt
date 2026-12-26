@@ -22,7 +22,7 @@ import kotlin.random.Random
 /** Plays whole games against the clock, as fast as they'll go, and saves pictures of the moments worth checking. */
 class Gallery(private val shelf: Shelf, private val out: File, private val words: () -> Words, private val say: (String) -> Unit, private val picture: (Int, Int, (Canvas) -> Unit) -> Bitmap) {
 
-    fun run(want: String) { Feel.sounds = false; Feel.vibration = 0; out.mkdirs(); when (want) { "cards" -> sheets(); "folk" -> folk(); "sounds" -> sounds(); "touch" -> touch(); "aim" -> aim(); else -> games(want) } }
+    fun run(want: String) { Feel.sounds = false; Feel.vibration = 0; out.mkdirs(); when (want) { "cards" -> sheets(); "folk" -> folk(); "bench" -> bench(); "grow" -> grow(); "leak" -> leak(); "sounds" -> sounds(); "touch" -> touch(); "aim" -> aim(); else -> games(want) } }
 
     private val guises = List(8) { Guise(listOf(10, 1, 14, Guise.ROBOT, 6, 15, Guise.ROBOT, 9)[it], listOf(5, 1, 7, 4, 0, 6, 2, 9)[it]) }
 
@@ -64,10 +64,108 @@ class Gallery(private val shelf: Shelf, private val out: File, private val words
         }
     }
 
+    private fun rss(): Long { repeat(3) { System.gc(); System.runFinalization(); Thread.sleep(60) }; return java.io.File("/proc/self/statm").readText().split(" ")[1].toLong() * 4 / 1024 }
+
+    /** What's left behind by drawing the same thing a few hundred times. */
+    private fun leak() {
+        val style = Style.of(Look.CLASSIC, shelf)
+        val p = android.graphics.Paint()
+        fun over(n: Int, what: String, f: () -> Unit) { val was = rss(); val at = System.nanoTime(); repeat(n) { f() }; val took = (System.nanoTime() - at) / n / 1000; say("$what: ${rss() - was} MB after $n, $took us each") }
+        over(20, "warming up") { style.body.on(p) }
+        over(1_000, "empty picture") { val x = android.graphics.Picture(); x.beginRecording(1080, 2400); x.endRecording() }
+        over(1_000, "setting the font") { p.reset(); style.body.on(p) }
+        over(1_000, "setting the font and measuring") { p.reset(); style.body.on(p); p.textSize = 30f; p.measureText("Hello there") }
+        for ((game, look, loud) in listOf(Triple(Game.SHITHEAD, Look.CLASSIC, false), Triple(Game.RIOT, Look.LIVELY, false), Triple(Game.TASTE, Look.PUB, false), Triple(Game.SEVENS, Look.NEON, false), Triple(Game.RIOT, Look.LIVELY, true))) {
+            val rules = Rules.of(game, List(5) { "P$it" }, setOf(), Random(4), words()); rules.begin(0)
+            val stage = Stage(shelf, 2.625f); stage.dress(Style.of(look, shelf)); stage.size(1080f, 2400f, 80f, 60f)
+            stage.show(View(12, "0", "0", List(5) { Seat("$it", "P$it", place = it, guise = guises[it]) }, game, setOf(), show = rules.view(0), beats = rules.beats.toList()))
+            repeat(400) { stage.step(1 / 60f) }
+            fun frame() { stage.step(1 / 120f); val x = android.graphics.Picture(); stage.draw(x.beginRecording(1080, 2400)); x.endRecording() }
+            repeat(60) { frame() }
+            var k = 0
+            over(300, "$game $look${if (loud) ", with everyone shouting" else ""}") { if (loud && k++ % 10 == 0) for (q in 0 until 4) stage.cheer("$q", app.ludus.core.Cheers.USUAL[q * 5], 1); frame() }
+        }
+    }
+
+    /** Everything that a thing is holding on to, by name, if there's more than a little of it. */
+    private fun held(o: Any): String = o.javaClass.declaredFields.mapNotNull { f ->
+        f.isAccessible = true
+        val n = when (val v = f.get(o)) { is Collection<*> -> v.size; is Map<*, *> -> v.size; else -> 0 }
+        if (n > 0) "${f.name}=$n" else null
+    }.joinToString(" ")
+
+    /** Plays one game after another at the same table, as people do, to see whether the last minute costs more than the first. */
+    private fun grow() {
+        for ((game, look) in listOf(Game.SHITHEAD to Look.LIVELY, Game.TASTE to Look.PUB, Game.SNAP to Look.CLASSIC, Game.RIOT to Look.NEON)) {
+            val names = List(5) { "P$it" }
+            val random = Random(4)
+            val stage = Stage(shelf, 2.625f)
+            stage.dress(Style.of(look, shelf)); stage.size(1080f, 2400f, 80f, 60f)
+            var now = 0L; var n = 0
+            fun fresh() = Rules.of(game, names, game.house.filter { it.usual }.toSet(), random, words()).also { it.begin(now); n++ }
+            var rules = fresh(); var over = 0L; var biggest = 0
+            fun tell() {
+                val v = View(12, "0", "0", names.mapIndexed { i, s -> Seat("$i", s, place = i, guise = guises[i]) }, game, game.house.toSet(), show = rules.view(0), beats = rules.beats.toList())
+                stage.show(v); rules.beats.clear()
+            }
+            tell()
+            repeat(8) { minute ->
+                var step = 0L; var draw = 0L
+                repeat(60 * 60) { k ->
+                    now += 16
+                    var changed = rules.tick(now)
+                    if (k % 45 == 0 && !rules.over) for (p in 0 until 5) if (rules.plan(p)?.let { rules.act(p, it.act, now) } == true) { changed = true; break }
+                    if (rules.over) { if (over == 0L) over = now + 6_000 else if (now > over) { over = 0; rules = fresh(); changed = true } }
+                    if (changed) tell()
+                    if (k % 120 == 0) stage.cheer("${k / 120 % 5}", app.ludus.core.Cheers.USUAL[k / 120 % 22], 1)
+                    val a = System.nanoTime(); stage.step(1 / 60f); val b = System.nanoTime()
+                    val picture = android.graphics.Picture(); stage.draw(picture.beginRecording(1080, 2400)); picture.endRecording()
+                    step += b - a; draw += System.nanoTime() - b
+                    if (k % 900 == 0) System.gc()
+                }
+                say("$game minute ${minute + 1} (game $n): step ${step / 3600_000} us, draw ${draw / 3600_000} us; " + held(stage) + " | " + listOf("fx", "cries", "art").joinToString(" | ") { f -> Stage::class.java.getDeclaredField(f).let { it.isAccessible = true; held(it.get(stage)!!) } })
+            }
+        }
+    }
+
+    /** How long the phone's own processor would spend on each frame, more or less, and how much rubbish it leaves behind. */
+    private fun bench() {
+        val beans = java.lang.Class.forName("java.lang.management.ManagementFactory").getMethod("getThreadMXBean").invoke(null)
+        val alloc = java.lang.Class.forName("com.sun.management.ThreadMXBean").getMethod("getThreadAllocatedBytes", Long::class.javaPrimitiveType)
+        fun bytes() = alloc.invoke(beans, Thread.currentThread().id) as Long
+        for ((game, look) in listOf(Game.SEVENS to Look.LIVELY, Game.RIOT to Look.NEON, Game.TASTE to Look.PUB, Game.FUSE to Look.FESTIVE)) for (loud in listOf(false, true)) {
+            val names = List(8) { "P$it" }
+            val rules = Rules.of(game, names, game.house.filter { it.usual }.toSet(), Random(4), words())
+            val stage = Stage(shelf, 2.625f)
+            stage.dress(Style.of(look, shelf)); stage.size(1080f, 2400f, 80f, 60f)
+            var now = 0L; rules.begin(now)
+            var shown = 0L; var shows = 0
+            fun tell() { val at = System.nanoTime(); stage.show(View(12, "0", "0", names.mapIndexed { i, s -> Seat("$i", s, place = i, guise = guises[i]) }, game, rules.view(0).let { game.house.toSet() }, show = rules.view(0), beats = rules.beats.toList())); shown += System.nanoTime() - at; shows++; rules.beats.clear() }
+            tell()
+            var step = 0L; var draw = 0L; var junk = 0L; var frames = 0; var worst = 0L
+            repeat(4_000) { k ->
+                now += 8
+                var changed = rules.tick(now)
+                if (k % 90 == 0 && !rules.over) for (p in 0 until 8) if (rules.plan(p)?.let { rules.act(p, it.act, now) } == true) { changed = true; break }
+                if (changed) tell()
+                if (loud && k % 9 == 0) for (p in 0 until 4) stage.cheer("$p", app.ludus.core.Cheers.USUAL[(k / 200 + p * 5) % 22].copy(move = app.ludus.core.Move.entries[(k / 300 + p) % 6]), 1)
+                val was = bytes(); val a = System.nanoTime()
+                stage.step(1 / 120f)
+                val b = System.nanoTime()
+                val picture = android.graphics.Picture(); stage.draw(picture.beginRecording(1080, 2400)); picture.endRecording()
+                val c = System.nanoTime()
+                if (k % 900 == 0) System.gc()
+                if (k > 1_500) { step += b - a; draw += c - b; junk += bytes() - was; frames++; worst = maxOf(worst, c - a) }
+            }
+            say("$game $look ${if (loud) "loud " else "quiet"}: step ${step / frames / 1000} us, draw ${draw / frames / 1000} us, worst ${worst / 1000} us, ${junk / frames / 1024} KB a frame, each change ${shown / shows / 1000} us")
+        }
+    }
+
     /** Raw sound, to be measured and listened to on a computer. */
     private fun sounds() {
         for (look in Look.entries) for (n in Feel.Noise.entries) {
             val wave = Feel.make(n, look)
+            if (n >= Feel.Noise.HAHA && n != Feel.Noise.SPOON) Feel.level(wave)
             File(out, "$look-$n.pcm").outputStream().buffered().use { o -> for (x in wave) { val v = (x.coerceIn(-2f, 2f) * 16_000).toInt(); o.write(v and 255); o.write((v shr 8) and 255) } }
         }
     }

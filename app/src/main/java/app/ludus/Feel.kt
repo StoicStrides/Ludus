@@ -185,7 +185,7 @@ object Feel {
             // More than a handful at once is just mush.
             if (playing > 9) return@execute
             runCatching {
-                val pcm = synchronized(waves) { waves.getOrPut(noise) { pcm(make(noise, style)) } }
+                val pcm = synchronized(waves) { waves.getOrPut(noise) { pcm(make(noise, style).also { if (noise >= Noise.HAHA && noise != Noise.SPOON) level(it) }) } }
                 val track = AudioTrack.Builder()
                     .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                     .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
@@ -199,6 +199,15 @@ object Feel {
                 worker.schedule({ playing--; runCatching { track.release() } }, pcm.size * 1_150L / RATE + 120, TimeUnit.MILLISECONDS)
             }
         }
+    }
+
+    /** Makes the emotes about as loud as each other, going by the loudest tenth of a second of each. */
+    fun level(wave: FloatArray) {
+        val n = (RATE / 10).coerceAtMost(wave.size)
+        var sum = 0.0; var most = 0.0
+        for (i in wave.indices) { sum += wave[i] * wave[i]; if (i >= n) sum -= wave[i - n] * wave[i - n]; most = maxOf(most, sum) }
+        val gain = minOf(0.2f / kotlin.math.sqrt(most / n).toFloat().coerceAtLeast(0.001f), 0.8f / wave.maxOf { abs(it) }.coerceAtLeast(0.001f), 12f)
+        for (i in wave.indices) wave[i] *= gain
     }
 
     private fun pcm(wave: FloatArray): ShortArray {

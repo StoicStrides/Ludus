@@ -2,7 +2,6 @@ package app.ludus
 
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import app.ludus.core.Emote
 import app.ludus.core.Move
 import kotlin.math.PI
@@ -13,14 +12,13 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /** Everybody's emotes, flying about. The table has one of these, and so does the page where you make your own. */
-class Cries(private val fx: Effects, private val style: Style, private val d: Float) {
+class Cries(private val fx: Effects, private val style: Style, private val d: Float, private val stamps: Stamps = Stamps(fx, style, d)) {
     private class Cry(
         val emote: Emote, var x: Float, var y: Float, var vx: Float, var vy: Float, val size: Float, val turn: Float, val life: Float,
         val move: Move = Move.FLOAT, val spin: Float = 0f, var wait: Float = 0f,
     ) { var age = 0f; val seed = Random.nextFloat() * 6 }
 
     private val list = ArrayList<Cry>()
-    private val pen = Paint(Paint.ANTI_ALIAS_FLAG)
     private var w = 1f
     private var h = 1f
     val quiet: Boolean get() = list.isEmpty()
@@ -104,10 +102,9 @@ class Cries(private val fx: Effects, private val style: Style, private val d: Fl
                 // Kept where it can be read, unless it's meant to be going somewhere.
                 val half = min(w * 0.44f, cry.emote.what.length * cry.size * 0.27f * d)
                 c.save(); c.translate(if (cry.move == Move.BURST) cry.x else cry.x.coerceIn(half, maxOf(half, w - half)), cry.y); c.rotate(if (abs(cry.spin) > 0) turn else turn * 0.5f)
-                fx.shout(c, cry.emote.what, size * d, a, w * if (cry.move == Move.SLAM) 1.6f else 0.9f); c.restore()
+                stamps.draw(c, cry.emote.what, true, size * d, a, w * if (cry.move == Move.SLAM) 1.6f else 0.9f); c.restore()
             } else {
-                pen.reset(); pen.isAntiAlias = true; pen.textSize = size * d; pen.textAlign = Paint.Align.CENTER; pen.alpha = (255 * a).toInt()
-                c.save(); c.translate(cry.x, cry.y); c.rotate(turn); c.drawText(cry.emote.what, 0f, -(pen.ascent() + pen.descent()) / 2, pen); c.restore()
+                c.save(); c.translate(cry.x, cry.y); c.rotate(turn); stamps.draw(c, cry.emote.what, false, size * d, a); c.restore()
             }
         }
     }

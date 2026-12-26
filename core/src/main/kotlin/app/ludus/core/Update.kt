@@ -22,6 +22,8 @@ object Update {
         var got = 0
             private set
         private var asked = 0
+        /** How many pieces to have on their way. While there's a game on it's only one, because the cards have to wait behind them. */
+        var ahead = AHEAD
         val done: Boolean get() = got == size
 
         /** Starts, or starts again on a new connection. */
@@ -31,7 +33,7 @@ object Update {
         }
 
         private fun more(ask: (Message.Want) -> Unit) {
-            while (asked < size && asked - got < PIECE * AHEAD) {
+            while (asked < size && asked - got < PIECE * ahead) {
                 val n = minOf(PIECE, size - asked)
                 ask(Message.Want(asked, n))
                 asked += n

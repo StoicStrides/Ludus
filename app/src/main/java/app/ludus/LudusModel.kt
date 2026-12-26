@@ -116,6 +116,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         val before = view?.show?.round
         view = new
         val show = new.show
+        updater.playing = show != null && !show.over
         if (show != null && show.game == Game.TASTE) for (text in show.texts.values) Words.mark(text).let { if (noted.add(it)) fresh += it }
         if (show?.round != before || show?.over == true) note()
         onView?.invoke(new)

@@ -53,7 +53,7 @@ import kotlin.math.sin
 fun Avatar(guise: Guise, size: Dp, modifier: Modifier = Modifier, mood: Mood = Mood.HAPPY, live: Boolean = true) {
     val s = LocalStyle.current
     var time by remember { mutableFloatStateOf(guise.who * 0.7f) }
-    if (live && !stillness) LaunchedEffect(Unit) { while (true) withInfiniteAnimationFrameNanos { time = it / 1e9f % 1_000 } }
+    if (live && !stillness) LaunchedEffect(Unit) { while (true) withInfiniteAnimationFrameNanos { time = seconds(it) } }
     Canvas(modifier.size(size)) {
         drawIntoCanvas {
             val c = it.nativeCanvas

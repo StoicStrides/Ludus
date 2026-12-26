@@ -4,8 +4,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.RuntimeShader
 import android.graphics.Shader
+import kotlin.math.abs
 
 private const val NOISE = """
 float hash(float2 p) { p = fract(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -21,13 +23,38 @@ uniform float2 size; uniform float time; uniform float2 tilt; uniform float unit
 layout(color) uniform half4 near; layout(color) uniform half4 deep; layout(color) uniform half4 wash; uniform float washed;
 """ + NOISE
 
-/** The table itself. Each theme's is painted afresh for every frame, so that it can breathe, flicker or roll by. */
+/** The table itself. Each theme's is painted afresh as often as it needs to be, so that it can breathe, flicker or roll by. */
 class Backdrop(private val style: Style) {
     private val paint = Paint()
+    private val kept = Kept()
+    private val box = RectF()
+    /** Seconds between one painting and the next. A road that rushes past needs far more of them than a lamp that flickers. */
+    private val pace = when (style.look) {
+        Look.CLASSIC, Look.DOODLE -> Kept.NEVER
+        Look.PIXEL -> 1 / 15f
+        Look.PUB, Look.CASINO -> 1 / 20f
+        Look.LIVELY -> 1 / 30f
+        Look.FESTIVE -> 1 / 40f
+        Look.NEON -> 1 / 60f
+    } - SLACK
+    private var leanX = 0f; private var leanY = 0f; private var leanAt = 0f
+    private var tint = 0f
     private val shader: RuntimeShader? = runCatching { RuntimeShader(HEAD + code(style.look)) }.getOrNull()
+
+    /** Whether it would look any different by now. */
+    fun due(time: Float, tiltX: Float, tiltY: Float, washed: Float = 0f): Boolean {
+        val since = abs(time - leanAt)
+        return since >= pace || washed != tint || since > 1 / 30f - SLACK && (abs(tiltX - leanX) > 0.015f || abs(tiltY - leanY) > 0.015f)
+    }
 
     /** [wash] tints everything for a moment, as when a wild card changes the colour. */
     fun draw(c: Canvas, w: Float, h: Float, density: Float, time: Float, tiltX: Float, tiltY: Float, wash: Int, washed: Float) {
+        if (due(time, tiltX, tiltY, washed)) { leanX = tiltX; leanY = tiltY; leanAt = time; tint = washed }
+        box.set(0f, 0f, w, h)
+        kept.draw(c, box, time, Kept.NEVER, leanAt) { paint(it, w, h, density, time, tiltX, tiltY, wash, washed) }
+    }
+
+    private fun paint(c: Canvas, w: Float, h: Float, density: Float, time: Float, tiltX: Float, tiltY: Float, wash: Int, washed: Float) {
         val s = shader
         if (s != null) {
             s.setFloatUniform("size", w, h); s.setFloatUniform("time", time % 3_600f); s.setFloatUniform("tilt", tiltX, tiltY); s.setFloatUniform("unit", density)
@@ -36,8 +63,11 @@ class Backdrop(private val style: Style) {
         } else if (paint.shader == null) {
             paint.shader = RadialGradient(w / 2, h * 0.4f, h * 0.7f, style.table, style.deep, Shader.TileMode.CLAMP)
         }
-        c.drawRect(-w, -h, w * 2, h * 2, paint)
+        c.drawRect(box, paint)
     }
+
+    /** Frames never come at exactly the right moment, and this stops one that's a hair early from having to wait for the next. */
+    private companion object { const val SLACK = 0.003f }
 
     private fun code(look: Look) = when (look) {
         // Baize: fibres, a lamp overhead, and the corners in shadow.
