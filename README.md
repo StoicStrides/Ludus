@@ -45,3 +45,15 @@ On a phone with a debug build, `PartyCheck` has three copies of the app host, jo
 ## Credits
 
 The court cards are by Byron Knoll, in the public domain, from [Vector Playing Cards](https://github.com/notpeter/Vector-Playing-Cards). The fonts are under the SIL Open Font License, which is in `app/src/main/assets/font-licences.txt`.
+
+## Keeping it quick
+
+At 120 Hz there are 8 milliseconds for each frame, so nothing is worked out twice if it can be kept:
+
+- `MainActivity` asks for the screen's fastest rate. `Stage.busy` says when things are moving fast enough to need it, and otherwise the table is drawn 60 times a second.
+- `Kept` holds the backdrop, people, banners and speech bubbles on the graphics chip, and only does them again when they change. Each theme's backdrop has its own pace.
+- `Stamps` holds pictures of emotes, and `Halos` holds soft lights and smoke.
+- `CardArt` paints cards on another thread. If one isn't ready when it's turned over, its back shows for a moment longer.
+- Never set `fontVariationSettings` while drawing. It makes a whole new typeface each time. `Shelf` makes each weight once.
+
+`Desk leak` times a frame and says what it leaves behind, and `Desk grow` plays the same table for minutes on end to see whether it slows down.
