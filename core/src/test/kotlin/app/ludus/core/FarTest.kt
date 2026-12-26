@@ -348,6 +348,13 @@ class FarTest {
         b.node.cut()
         run(1_000) { false }
         assertFalse(a.far.online(b.key))
+        // Except for somebody who's been invited to it.
+        a.far.invite(b.key, "CHEAT")
+        assertTrue(run(5_000) { b.invites.lastOrNull() == "Ann" to "CHEAT" })
+        a.far.uninvite()
+        b.node.cut()
+        run(1_000) { false }
+        assertFalse(a.far.online(b.key))
         a.far.resting = false
         assertTrue(run(5_000) { a.sees(b) && b.sees(a) })
     }

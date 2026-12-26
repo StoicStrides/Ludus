@@ -4,5 +4,6 @@
     <application>
         <activity android:name=".PartyCheck" android:exported="true" />
         <activity android:name=".Watch" android:exported="true" />
+        <activity android:name=".FarCheck" android:exported="true" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" android:theme="@style/Ludus" />
     </application>
 </manifest>

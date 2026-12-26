@@ -71,7 +71,7 @@ class Far(
     /** How far the way out is, from 0 to 100. */
     var percent = 0
         private set
-    /** While there's a game on, nobody new is looked for. */
+    /** While there's a game on, nobody is looked for apart from whoever has been invited to it. */
     var resting = false
         set(value) { if (field != value) { field = value; if (!value) hurry() } }
 
@@ -359,8 +359,8 @@ class Far(
     /** Calls everybody who's missing, all at once. */
     private fun round() {
         plan++
-        if (!ready || resting || dialling > 0 || visits > 0) return
-        val who = missing()
+        if (!ready || dialling > 0 || visits > 0) return
+        val who = missing().filter { !resting || mates[it.key]?.invite != null }
         if (who.isEmpty()) { rounds = 0; return }
         if (mates.values.any { it.open.isNotEmpty() }) { met = true; rounds = 0 } else rounds++
         // Everybody has vanished, and nobody can be found. It's probably this end.
@@ -406,7 +406,7 @@ class Far(
         }
         if (dialling > 0) return
         // The next round takes longer to come, unless something happens.
-        if (missing().isNotEmpty() || failed) { next(wait); wait = (wait * 2).coerceAtMost(waitMs.last) }
+        if (missing().any { !resting || mates[it.key]?.invite != null }) { next(wait); wait = (wait * 2).coerceAtMost(waitMs.last) }
     }
 
     /** Asks somebody whose code this is, and waits for as long as they need to think about it. */

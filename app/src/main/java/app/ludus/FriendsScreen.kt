@@ -148,8 +148,9 @@ private fun Act(model: LudusModel, pal: Pal) {
         pal.friend.waiting || pal.stranger -> {}
         !here && pal.here?.open == true -> Push("Join", size = 16.sp, tall = 44.dp) { model.visit(pal.friend) }
         here && !model.hosting -> {}
+        pal.key in model.seated -> Say("Here", size = 15.sp, color = ink, bold = true)
         pal.invited -> Say(if (pal.online) "Invited" else "Will be asked", size = 15.sp, color = ink, bold = true)
-        else -> Push("Invite", kind = Kind.QUIET, size = 16.sp, tall = 44.dp, says = "Invite ${pal.name} to play") { model.invite(pal) }
+        else -> Push("Invite", kind = Kind.QUIET, size = 16.sp, tall = 44.dp, says = "Invite ${pal.friend.name.ifEmpty { "them" }} to play") { model.invite(pal) }
     }
 }
 
@@ -170,6 +171,27 @@ fun FarPanel(model: LudusModel, onFriends: () -> Unit) {
             if (ready.isEmpty()) Say("There’s nobody on your list yet.", color = ink)
             Word("Add someone", color = ink, onClick = onFriends)
         }
+    }
+}
+
+/** For asking somebody else to come, in the middle of a game. This is on the table, so nobody's real name is here. */
+@Composable
+fun InviteSheet(model: LudusModel, onDone: () -> Unit) {
+    val f = model.friends
+    val ink = LocalStyle.current.onPanel.c()
+    Sheet("Invite a friend", onBack = onDone) {
+        Say("They can watch until this game’s over, then they’re in the next one.", color = ink)
+        if (!f.online) Say("Inviting somebody takes this phone online.", size = 14.sp, color = ink.copy(alpha = 0.75f))
+        else if (f.percent < 100) Say("Connecting… ${f.percent}%", size = 14.sp, color = ink.copy(alpha = 0.75f))
+        for (pal in f.list.filter { !it.friend.waiting }) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Avatar(pal.friend.guise, 50.dp, mood = if (pal.online) Mood.HAPPY else Mood.SLEEPY, live = pal.online)
+            Column(Modifier.weight(1f)) {
+                Say(pal.friend.name.ifEmpty { "Somebody new" }, size = 18.sp, color = ink, bold = true)
+                doing(pal, f.online).let { if (it.isNotEmpty()) Say(it, size = 14.sp, color = ink.copy(alpha = 0.75f)) }
+            }
+            Act(model, pal)
+        }
+        Push("Back to the game", Modifier.fillMaxWidth(), Kind.QUIET, 17.sp, onClick = onDone)
     }
 }
 

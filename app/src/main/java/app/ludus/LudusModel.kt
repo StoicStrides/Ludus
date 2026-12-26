@@ -152,8 +152,13 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio, node: No
         val playing = v?.show?.over == false
         friends.far.say(Message.Here(Host.tidy(choices.name), choices.guise, updater.copy.build, v?.game?.name.orEmpty(), v?.seats?.count { it.here } ?: 0, playing, openFar))
         // Looking for people takes some doing, so it can wait until the cards are down.
-        friends.far.resting = playing
+        friends.far.resting = playing && !inviting
     }
+
+    /** The host is choosing somebody to invite in the middle of a game, so it matters who's about. */
+    var inviting by mutableStateOf(false)
+        private set
+    fun inviting(yes: Boolean) { inviting = yes; say() }
 
     /** Writes down what has come up, so that it's kept for last next time. */
     private fun note() {
@@ -187,7 +192,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio, node: No
         if (!yes) return radio.rest()
         // The computers were only keeping the seats warm. They can always be added again.
         if (view?.show == null) view?.seats.orEmpty().filter { it.bot }.forEach { h.remove(it.key) }
-        radio.host(h.number) { streams -> seat(h, streams, far = false) }
+        radio.host(h.number) { streams -> seat(h, streams, null) }
     }
 
     /** The same for friends who are far away. That needs the internet, so this phone goes online if it isn't yet. */
@@ -214,11 +219,18 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio, node: No
     private fun farGuest(from: Friend, streams: Streams) {
         val h = host?.takeIf { openFar } ?: return Unit.also { thread(isDaemon = true) { runCatching { streams.close() } } }
         friends.far.uninvite(from.key)
-        seat(h, streams, far = true)
+        seat(h, streams, from.key)
     }
 
-    private fun seat(h: Host, streams: Streams, far: Boolean) =
-        Line(streams, first = false, ::post, {}, { l, m -> if (host === h) h.hear(l, m) }, { h.lost(it); updater.lost(it); lines.remove(it) }, far).also { lines += it }.start()
+    /** [friend] is who it is, if they're far away. Nearby, there's no telling. */
+    private fun seat(h: Host, streams: Streams, friend: String?) =
+        Line(streams, first = false, ::post, {}, { l, m -> if (host === h) h.hear(l, m) }, { h.lost(it); updater.lost(it); lines.remove(it); if (far.remove(it) != null) seated = far.values.toSet() }, far = friend != null)
+            .also { lines += it; if (friend != null) { far[it] = friend; seated = far.values.toSet() } }.start()
+
+    private val far = HashMap<Line, String>()
+    /** The friends who are at this phone's table from far away, by their keys. */
+    var seated by mutableStateOf(emptySet<String>())
+        private set
 
     /** The phone has changed networks. What was connected over the old one is dead, even if nobody's noticed yet. */
     private fun moved() {
@@ -446,6 +458,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio, node: No
         radio.rest()
         open = false
         openFar = false
+        inviting = false
         towards = null
         friends.far.table = false
         friends.far.uninvite()

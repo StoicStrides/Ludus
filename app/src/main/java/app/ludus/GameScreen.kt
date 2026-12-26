@@ -166,7 +166,11 @@ fun GameScreen(model: LudusModel, onRules: (Game) -> Unit, onEmotes: () -> Unit,
                 Row(Modifier.fillMaxWidth().padding(top = top.toDp(), start = 6.dp, end = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Word("Leave", onClick = onLeave)
                     Timer(show)
-                    Word("Rules") { onRules(view.game) }
+                    Row {
+                        // Whoever comes can watch until this one's over, and there's no point once it is.
+                        if (model.hosting && !show.over && model.friends.list.any { !it.friend.waiting }) Word("Invite") { model.inviting(true) }
+                        Word("Rules") { onRules(view.game) }
+                    }
                 }
             }
             val watching = !show.over && (show.me < 0 || show.mine?.mark == Mark.OUT)
@@ -188,6 +192,7 @@ fun GameScreen(model: LudusModel, onRules: (Game) -> Unit, onEmotes: () -> Unit,
             if (seat >= 0) Throwing(view.seat(seat)?.name ?: "", onPick = { what -> view.seat(seat)?.let { model.toss(it.key, what) }; seat = -1 }) { seat = -1 }
             if (model.step == Step.LOST) Panel(Modifier.align(Alignment.TopCenter).padding(24.dp, 120.dp)) { Say("Lost the host. Trying to get back in…", color = style.onPanel.c(), bold = true) }
             Results(model, view, show)
+            if (model.inviting) { if (show.over) LaunchedEffect(Unit) { model.inviting(false) } else InviteSheet(model) { model.inviting(false) } }
         }
     }
     val window = LocalActivity.current?.window
