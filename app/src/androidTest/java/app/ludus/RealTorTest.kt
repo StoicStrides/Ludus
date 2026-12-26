@@ -22,6 +22,7 @@ import app.ludus.core.Line
 import app.ludus.core.Message
 import app.ludus.core.Node
 import app.ludus.core.Onion
+import app.ludus.core.Rope
 import app.ludus.core.Streams
 import app.ludus.core.View
 import org.junit.Assert.assertEquals
@@ -69,13 +70,13 @@ class RealTorTest {
         val seed = Handshake.random(32)
         val key = Base32.write(Onion.publicKey(seed))
         val post: (() -> Unit) -> Unit = { android.os.Handler(android.os.Looper.getMainLooper()).post(it) }
-        val far = Far(seed, key, Base32.write(Handshake.random(Code.TOKEN)), emptyList(), node, post, this).also { it.say(Message.Here("Mabel", Guise(4, 6), 7)) }
+        val far = Far(seed, key, Base32.write(Handshake.random(Code.TOKEN)), emptyList(), node, post, this).also { it.say(Message.Here("Mabel", Guise(4, 6), 10)) }
         val invites = ArrayList<String>()
-        val guests = ArrayList<Streams>()
+        val guests = ArrayList<Pair<Streams, String>>()
         override fun onChange() = Unit
         override fun onKeep() = Unit
         override fun onInvite(from: Friend, game: String) { invites += "${from.name} $game" }
-        override fun onGuest(from: Friend, streams: Streams) { guests += streams }
+        override fun onGuest(from: Friend, streams: Streams, rope: String?) { guests += streams to rope!! }
     }
 
     @Test fun playsWithSomebodyFarAway() {
@@ -99,6 +100,7 @@ class RealTorTest {
         main { model.choose(model.choices.copy(game = Game.RIOT, house = emptySet<House>())); model.invite(friends.list.single()) }
         until("Mum's invited", 60) { mum.invites == listOf("Sam RIOT") }
         val hers = ArrayList<View>()
+        /** The way that 0.2.9 does it. */
         fun sit(): Pair<Guest, Array<Line?>> {
             val g = Guest("mum", "Mabel", onView = { hers += it }, onRefused = { say("refused: $it") })
             val line = arrayOfNulls<Line>(1)
@@ -114,9 +116,9 @@ class RealTorTest {
         assertTrue(main { model.start() })
         until("dealt", 30) { hers.last().show != null }
         // Each of them plays whatever goes, and it's timed until Mum sees that it's gone.
-        val times = ArrayList<Long>()
+        fun play(guest: Guest, how: String) { val times = ArrayList<Long>()
         var since = 0L; var was = -1
-        until("played for a while", 240, {
+        until("played for a while $how", 240, {
             val s = hers.last().show!!
             if (since > 0 && s.turn != was) { times += (System.nanoTime() - since) / 1_000_000; since = 0 }
             fun move(turn: Int, me: Int, play: Int?, asks: Boolean, button: Do?, act: (Act) -> Unit) { if (turn == me) act(if (play != null) Act(Do.PLAY, listOf(play), if (asks) 1 else -1) else Act(button ?: Do.DRAW)) }
@@ -124,24 +126,41 @@ class RealTorTest {
             else if (since > 0 && System.nanoTime() - since > 6_000_000_000) since = 0
             model.view!!.show?.let { m -> val c = m.playable.firstOrNull(); if (!m.over) move(m.turn, m.me, c, c in m.asks, m.buttons.firstOrNull()?.act, model::act) }
         }) { times.size >= 12 || model.view!!.show?.over == true }
-        say("a card took ${times.sorted().let { "${it[it.size / 2]} ms there and back, or ${it.last()} at worst" }}, over ${times.size}")
+        say("a card took ${times.sorted().let { "${it[it.size / 2]} ms there and back, or ${it.last()} at worst" }}, over ${times.size}, $how") }
+        play(guest, "with one way there")
         assertTrue("she's still there", main { model.view!!.seats.all { it.here } })
 
         // Mum's connection goes, and she gets back in.
         main { line[0]!!.close(); hers.clear() }
         until("missed", 40) { model.view!!.seats.any { !it.here } }
-        sit()
-        until("Mum's back in her seat", 180) { model.view!!.seats.all { it.here } && hers.lastOrNull()?.show != null }
+        val again = Guest("mum", "Mabel", onView = { hers += it }, onRefused = { say("refused: $it") })
+        val id = Handshake.random(16)
+        val rope = main { Rope(mum.post, { again.open(it) }, { r, m -> again.hear(r, m) }, { again.lost(it) }, dial = { done -> mum.far.visit(friends.far.me, id, done) }).also { it.start() } }
+        until("Mum's back in her seat, with several ways there", 180) { model.view!!.seats.all { it.here } && hers.lastOrNull()?.show != null }
+        until("all of them", 120) { rope.strands >= 4 }
+        Thread.sleep(20_000)
+        main { if (model.view!!.show!!.over) model.start() }
+        until("still dealt", 30) { hers.last().show?.over == false }
+        play(again, "with ${main { rope.strands }}")
+        Thread.sleep(40_000)
+        main { if (model.view!!.show!!.over) model.start() }
+        until("still dealt again", 30) { hers.last().show?.over == false }
+        play(again, "with the slow ones swapped (the quickest is ${main { rope.quickest }} ms)")
+        // All of them break at once, and nobody's even missed.
+        main { hers.clear(); rope.cut() }
+        until("carries on after all of them broke", 60, { model.view!!.show?.let { m -> val c = m.playable.firstOrNull(); if (m.turn == m.me && !m.over) model.act(if (c != null) Act(Do.PLAY, listOf(c), if (c in m.asks) 1 else -1) else Act(m.buttons.firstOrNull()?.act ?: Do.DRAW)); model.toss(model.view!!.seats.first { it.name == "Mabel" }.key, 1) } }) { rope.strands > 0 && hers.isNotEmpty() }
+        assertTrue(main { model.view!!.seats.all { it.here } })
         main { model.leave() }
 
         // The other way round: this phone goes to Mum's, and then changes networks in the middle of it.
         var table: View? = null
+        val ropes = HashMap<String, Rope>()
         val host = main { Host(20, "mum", "Mabel", { android.os.SystemClock.elapsedRealtime() }) { table = it }.also { h -> h.choose(Game.CHEAT, emptySet()); h.addBot() } }
         val each = {
-            while (mum.guests.isNotEmpty()) Line(mum.guests.removeAt(0), false, mum.post, {}, { l, m -> host.hear(l, m) }, { host.lost(it) }, far = true).start()
+            while (mum.guests.isNotEmpty()) { val (s, which) = mum.guests.removeAt(0); ropes.getOrPut(which) { Rope(mum.post, {}, { r, m -> host.hear(r, m) }, { host.lost(it) }).also { it.start() } }.add(s) }
             host.tick()
         }
-        main { mum.far.table = true; mum.far.say(Message.Here("Mabel", Guise(4, 6), 7, "CHEAT", 2, open = true)); mum.far.invite(friends.far.me, "CHEAT") }
+        main { mum.far.table = true; mum.far.say(Message.Here("Mabel", Guise(4, 6), 10, "CHEAT", 2, open = true)); mum.far.invite(friends.far.me, "CHEAT") }
         until("this phone's invited", 90) { friends.invite?.game == "CHEAT" }
         main { model.visit(friends.invite!!.from) }
         until("sat down at Mum's", 240, each) { model.step == Step.IN && table!!.seats.any { it.name == "Sam" } }
@@ -149,8 +168,8 @@ class RealTorTest {
         until("dealt in", 40, each) { model.view?.show != null }
         for (wifi in listOf("disable", "enable")) {
             shell.uiAutomation.executeShellCommand("svc wifi $wifi").close()
-            until("Wi-Fi $wifi: dropped", 90, each) { model.step == Step.LOST }
-            until("Wi-Fi $wifi: back at the table", 400, each) { model.step == Step.IN && table!!.seats.all { it.here } && model.view?.show != null }
+            until("Wi-Fi $wifi: noticed", 90, each) { model.faint || model.step == Step.LOST }
+            until("Wi-Fi $wifi: back at the table", 400, each) { model.step == Step.IN && !model.faint && table!!.seats.all { it.here } && model.view?.show != null }
         }
         main { model.leave(); host.close(); friends.go(false); mum.far.close() }
         until("offline again", 10) { !friends.online && friends.percent == 0 }

@@ -88,7 +88,7 @@ class FarCheck : ComponentActivity() {
             val guest = Guest("mum", "Mabel", Guise(4, 6), onView = {}, onRefused = {})
             far.visit(from.key) { s, _ -> if (s != null) Line(s, true, { main.post(it) }, { guest.open(it) }, { l, m -> guest.hear(l, m) }, { guest.lost(it) }, far = true).start() }
         }
-        override fun onGuest(from: Friend, streams: Streams) { Line(streams, false, { main.post(it) }, {}, { l, m -> host.hear(l, m) }, { host.lost(it) }, far = true).start() }
+        override fun onGuest(from: Friend, streams: Streams, rope: String?) { Line(streams, false, { main.post(it) }, {}, { l, m -> host.hear(l, m) }, { host.lost(it) }, far = true).start() }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

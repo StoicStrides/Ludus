@@ -22,8 +22,10 @@ import app.ludus.core.Line
 import app.ludus.core.Message
 import app.ludus.core.Node
 import app.ludus.core.Refusal
+import app.ludus.core.Rope
 import app.ludus.core.Streams
 import app.ludus.core.View
+import app.ludus.core.Wire
 import app.ludus.core.Words
 import kotlin.concurrent.thread
 import kotlin.random.Random
@@ -88,9 +90,9 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio, node: No
 
     private var host: Host? = null
     private var guest: Guest? = null
-    private var line: Line? = null
+    private var line: Wire? = null
     /** Every phone that has connected to this table, including any that are only here for a new version. */
-    private val lines = ArrayList<Line>()
+    private val lines = ArrayList<Wire>()
     /** The Poor Taste cards that have come up since they were last written down, with the latest last. */
     private val fresh = LinkedHashSet<Int>()
     private val noted = HashSet<Int>()
@@ -98,7 +100,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio, node: No
     private var lostAt = 0L
     private var tries = 0
 
-    init { feel(); say(); if (choices.stay) friends.go(true) }
+    init { feel(); say(); friends.far.busy = { (line as? Rope)?.let { it.strands > 0 } == true }; if (choices.stay) friends.go(true) }
 
     fun choose(new: Choices) {
         choices = new
@@ -216,26 +218,33 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio, node: No
         friends.far.invite(pal.key, view?.game?.name ?: choices.game.name)
     }
 
-    private fun farGuest(from: Friend, streams: Streams) {
+    private fun farGuest(from: Friend, streams: Streams, rope: String?) {
         val h = host?.takeIf { openFar } ?: return Unit.also { thread(isDaemon = true) { runCatching { streams.close() } } }
         friends.far.uninvite(from.key)
-        seat(h, streams, from.key)
+        // An older Ludus only has the one way here.
+        if (rope == null) return seat(h, streams, from.key)
+        val id = from.key + rope
+        ropes.getOrPut(id) {
+            Rope(::post, {}, { r, m -> if (host === h) h.hear(r, m) }, { ropes.remove(id); gone(h, it) }).also { sat(it, from.key); it.start() }
+        }.add(streams)
     }
 
     /** [friend] is who it is, if they're far away. Nearby, there's no telling. */
     private fun seat(h: Host, streams: Streams, friend: String?) =
-        Line(streams, first = false, ::post, {}, { l, m -> if (host === h) h.hear(l, m) }, { h.lost(it); updater.lost(it); lines.remove(it); if (far.remove(it) != null) seated = far.values.toSet() }, far = friend != null)
-            .also { lines += it; if (friend != null) { far[it] = friend; seated = far.values.toSet() } }.start()
+        Line(streams, first = false, ::post, {}, { l, m -> if (host === h) h.hear(l, m) }, { gone(h, it) }, far = friend != null).also { sat(it, friend) }.start().let { }
 
-    private val far = HashMap<Line, String>()
+    private fun sat(wire: Wire, friend: String?) { lines += wire; if (friend != null) { far[wire] = friend; seated = far.values.toSet() } }
+    private fun gone(h: Host, wire: Wire) { h.lost(wire); updater.lost(wire); lines.remove(wire); if (far.remove(wire) != null) seated = far.values.toSet() }
+
+    private val ropes = HashMap<String, Rope>()
+    private val far = HashMap<Wire, String>()
     /** The friends who are at this phone's table from far away, by their keys. */
     var seated by mutableStateOf(emptySet<String>())
         private set
 
     /** The phone has changed networks. What was connected over the old one is dead, even if nobody's noticed yet. */
     private fun moved() {
-        lines.filter { it.far }.forEach { it.close() }
-        line?.takeIf { it.far }?.close()
+        for (wire in lines + listOfNotNull(line)) if (wire is Rope) wire.cut() else if (wire.far) wire.close()
     }
 
     fun change(game: Game, house: Set<House>) {
@@ -312,15 +321,43 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio, node: No
         val f = towards ?: return
         // It may only just have gone online.
         if (friends.percent < 100) return Unit.also { if (step == Step.JOINING || step == Step.LOST) main.postDelayed({ if (guest === g && line == null) { if (step == Step.LOST && over()) end(null) else call() } }, 1_000) }
+        if (friends.far.build(f.key) >= Rope.SINCE) return climb(g, f)
         friends.visit(f.key) { streams, reply ->
             when {
                 guest !== g -> streams?.let { s -> thread(isDaemon = true) { runCatching { s.close() } } }
                 streams != null -> { Away.keep(getApplication(), true); greet(g, streams, far = true) }
-                reply == Knock.Reply.NO_TABLE && step == Step.LOST -> end(Refusal.CLOSED)
-                reply == Knock.Reply.NO_TABLE -> cantVisit("${f.name} hasn’t got a table open for friends any more.")
-                reply == Knock.Reply.STRANGER -> cantVisit("${f.name}’s phone doesn’t know this one any more. Add each other again.")
-                else -> dropped()
+                else -> turnedAway(f, reply)
             }
+        }
+    }
+
+    /** Several ways there at once, so that the quickest ones can be used and none of them matters too much. */
+    private fun climb(g: Guest, f: Friend) {
+        val id = Handshake.random(16)
+        val rope = Rope(
+            ::post,
+            onOpen = { if (line === it && guest === g) { Away.keep(getApplication(), true); g.open(it) } else it.close() },
+            onMessage = { r, m -> g.hear(r, m) },
+            onClosed = { r -> g.lost(r); updater.lost(r); if (guest === g && step == Step.ENDED) hungUp = true; if (line === r && guest === g) { line = null; faint = false; turnedAway(f, r.refused) } },
+            dial = { done -> friends.visit(f.key, id, done) },
+            onWeak = { if (guest === g) faint = it },
+        )
+        line = rope
+        rope.start()
+        main.postDelayed({ if (line === rope && step != Step.IN && step != Step.ENDED) rope.close() }, 75_000)
+    }
+
+    /** All the ways to the host have gone, and new ones are being looked for. The game's still there. */
+    var faint by mutableStateOf(false)
+        private set
+
+    private fun turnedAway(f: Friend, reply: Knock.Reply?) {
+        when {
+            step == Step.ENDED -> {}
+            reply == Knock.Reply.NO_TABLE && step != Step.JOINING -> end(Refusal.CLOSED)
+            reply == Knock.Reply.NO_TABLE -> cantVisit("${f.name} hasn’t got a table open for friends any more.")
+            reply == Knock.Reply.STRANGER -> cantVisit("${f.name}’s phone doesn’t know this one any more. Add each other again.")
+            else -> dropped()
         }
     }
 
@@ -459,6 +496,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio, node: No
         open = false
         openFar = false
         inviting = false
+        faint = false
         towards = null
         friends.far.table = false
         friends.far.uninvite()

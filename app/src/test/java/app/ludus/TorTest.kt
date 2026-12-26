@@ -10,9 +10,9 @@ import app.ludus.core.Guest
 import app.ludus.core.Guise
 import app.ludus.core.Handshake
 import app.ludus.core.Host
-import app.ludus.core.Line
 import app.ludus.core.Message
 import app.ludus.core.Onion
+import app.ludus.core.Rope
 import app.ludus.core.Streams
 import app.ludus.core.Do
 import app.ludus.core.Update
@@ -66,12 +66,12 @@ class TorTest {
         val seed = Handshake.random(32)
         val key = Base32.write(Onion.publicKey(seed))
         val invites = ArrayList<String>()
-        val guests = ArrayList<Streams>()
+        val guests = ArrayList<Pair<Streams, String>>()
         val far = Far(seed, key, Base32.write(Handshake.random(Code.TOKEN)), emptyList<Friend>(), Real(n), main, this).also { it.say(Message.Here(name, Guise(n, n), 9)) }
         override fun onChange() = Unit
         override fun onKeep() = Unit
         override fun onInvite(from: Friend, game: String) { invites += "${from.name} $game" }
-        override fun onGuest(from: Friend, streams: Streams) { guests += streams }
+        override fun onGuest(from: Friend, streams: Streams, rope: String?) { guests += streams to from.key + rope }
         fun sees(o: Person) = far.online(o.key) && far.friends.any { it.key == o.key && !it.waiting }
     }
 
@@ -92,20 +92,21 @@ class TorTest {
         dave.far.invite(sam.key, "RIOT"); dave.far.invite(nan.key, "RIOT")
         timed("invited") { assertTrue(run(30) { sam.invites == listOf("Dave RIOT") && nan.invites == listOf("Dave RIOT") }) }
 
+        val ropes = HashMap<String, Rope>()
         val views = HashMap<String, View>()
         val seats = HashMap<String, Guest>()
         val got = java.io.ByteArrayOutputStream()
         // Nan has an older Ludus, so she can get Dave's while they're at it.
         val fetch = Update.Fetch(9, app.size) { got.write(it) }.apply { ahead = 1 }
-        fun sit(p: Person) = p.far.visit(dave.key) { s, reply ->
-            if (s == null) { println("TOR   ${p.name} couldn't sit down: $reply"); return@visit }
+        fun sit(p: Person) {
             val g = seats.getOrPut(p.name) {
                 Guest(p.key.take(8), p.name, copy = Copy(if (p === nan) 8 else 9, 10), onNewer = { w, _ -> fetch.begin(w::send) }, onPiece = { w, x -> fetch.take(x, w::send) }, onView = { views[p.name] = it }, onRefused = {})
             }
-            Line(s, true, main, { g.open(it) }, { l, m -> g.hear(l, m) }, { g.lost(it); views.remove(p.name) }, far = true).start()
+            val id = Handshake.random(16)
+            Rope(main, { g.open(it) }, { r, m -> g.hear(r, m) }, { g.lost(it); views.remove(p.name) }, dial = { done -> p.far.visit(dave.key, id, done) }).start()
         }
         val each = {
-            while (dave.guests.isNotEmpty()) Line(dave.guests.removeAt(0), false, main, {}, { l, m -> host.hear(l, m) }, { host.lost(it) }, far = true).start()
+            while (dave.guests.isNotEmpty()) { val (s, id) = dave.guests.removeAt(0); ropes.getOrPut(id) { Rope(main, {}, { r, m -> host.hear(r, m) }, { host.lost(it) }).also { it.start() } }.add(s) }
             host.tick()
         }
         timed("sat down") { sit(sam); sit(nan); assertTrue(run(90, each) { mine!!.seats.size == 3 && views.size == 2 }) }

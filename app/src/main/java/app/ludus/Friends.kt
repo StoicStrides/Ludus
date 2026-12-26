@@ -26,7 +26,7 @@ data class Pal(val friend: Friend, val online: Boolean, val here: Message.Here?,
  * The people on this phone's list, for the screens. Nothing here touches the internet until [go], which only ever happens
  * because somebody asked for it.
  */
-class Friends(app: Application, private val store: Store, node: Node, post: (() -> Unit) -> Unit, private val onGuest: (Friend, Streams) -> Unit, private val onMoved: () -> Unit) : Far.Events {
+class Friends(app: Application, private val store: Store, node: Node, post: (() -> Unit) -> Unit, private val onGuest: (Friend, Streams, String?) -> Unit, private val onMoved: () -> Unit) : Far.Events {
     data class Invite(val from: Friend, val game: String)
 
     var list by mutableStateOf(emptyList<Pal>())
@@ -60,7 +60,7 @@ class Friends(app: Application, private val store: Store, node: Node, post: (() 
 
     override fun onKeep() { store.friends = far.friends; store.token = far.token }
     override fun onInvite(from: Friend, game: String) { invite = Invite(from, game); Feel.arrive() }
-    override fun onGuest(from: Friend, streams: Streams) = onGuest.invoke(from, streams)
+    override fun onGuest(from: Friend, streams: Streams, rope: String?) = onGuest.invoke(from, streams, rope)
     fun decline() { invite = null }
 
     /** Goes online, or stops. */
@@ -72,7 +72,7 @@ class Friends(app: Application, private val store: Store, node: Node, post: (() 
     /** Ludus is on the screen again. It may have been asleep, so see who's still there. */
     fun back() { if (far.open) far.hurry() }
 
-    fun visit(key: String, onDone: (Streams?, Knock.Reply?) -> Unit) = far.visit(key, onDone)
+    fun visit(key: String, rope: ByteArray? = null, onDone: (Streams?, Knock.Reply?) -> Unit) = far.visit(key, rope, onDone)
 
     // --- Changing networks, like from Wi-Fi to mobile data, which Tor doesn't notice by itself ---
 

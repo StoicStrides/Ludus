@@ -30,23 +30,27 @@ interface Node {
  * it knows the secret as well, without giving it away, and hears the same back.
  */
 object Knock {
-    /** [LINK] keeps friends in touch, [TABLE] is a seat at a game, and [ASK] is somebody new with a code. */
-    enum class Kind { LINK, TABLE, ASK }
+    /**
+     * [LINK] keeps friends in touch, [TABLE] is a seat at a game, and [ASK] is somebody new with a code. [STRAND] is a seat as
+     * well, or one more way to one that's already taken: see [Rope].
+     */
+    enum class Kind { LINK, TABLE, ASK, STRAND }
 
     enum class Reply { STRANGER, WELCOME, NO_TABLE }
 
-    class Caller(val kind: Kind, val key: String)
+    /** The [rope] is which connection a strand belongs to. */
+    class Caller(val kind: Kind, val key: String, val rope: String = "")
 
     private val MAGIC = "LUDUSFAR".toByteArray()
 
-    fun call(s: Streams, kind: Kind, mine: String, theirs: String, secret: ByteArray): Reply {
+    fun call(s: Streams, kind: Kind, mine: String, theirs: String, secret: ByteArray, rope: ByteArray = ByteArray(16)): Reply {
         val inp = DataInputStream(s.input)
         val nonce = Handshake.random(32)
         val me = Base32.read(mine, 32)!!
         s.output.write(MAGIC + kind.ordinal.toByte() + nonce)
         s.output.flush()
-        val salt = nonce + ByteArray(32).also(inp::readFully)
-        s.output.write(me + proof(secret, "knock", kind, mine, theirs, salt))
+        val salt = nonce + ByteArray(32).also(inp::readFully) + if (kind == Kind.STRAND) rope else ByteArray(0)
+        s.output.write(me + proof(secret, "knock", kind, mine, theirs, salt) + if (kind == Kind.STRAND) rope else ByteArray(0))
         s.output.flush()
         val reply = Reply.entries.getOrNull(inp.readUnsignedByte()) ?: throw IOException("what?")
         if (reply == Reply.STRANGER) return reply
@@ -60,11 +64,13 @@ object Knock {
         val inp = DataInputStream(s.input)
         if (!ByteArray(MAGIC.size).also(inp::readFully).contentEquals(MAGIC)) throw IOException("not Ludus")
         val kind = Kind.entries.getOrNull(inp.readUnsignedByte()) ?: throw IOException("what?")
-        val salt = ByteArray(32).also(inp::readFully) + Handshake.random(32)
+        var salt = ByteArray(32).also(inp::readFully) + Handshake.random(32)
         s.output.write(salt, 32, 32)
         s.output.flush()
         val key = Base32.write(ByteArray(32).also(inp::readFully))
         val said = ByteArray(32).also(inp::readFully)
+        val rope = if (kind == Kind.STRAND) ByteArray(16).also(inp::readFully) else ByteArray(0)
+        salt += rope
         val (secret, reply) = who(kind, key) ?: (Handshake.random(32) to Reply.STRANGER)
         // The same work either way, so that a stranger can't even tell whether they guessed a name right.
         val right = MessageDigest.isEqual(said, proof(secret, "knock", kind, key, mine, salt))
@@ -75,7 +81,7 @@ object Knock {
         }
         s.output.write(byteArrayOf(reply.ordinal.toByte()) + proof(secret, "welcome $reply", kind, key, mine, salt))
         s.output.flush()
-        return Caller(kind, key).takeIf { reply == Reply.WELCOME }
+        return Caller(kind, key, Far.hex(rope)).takeIf { reply == Reply.WELCOME }
     }
 
     private fun proof(secret: ByteArray, what: String, kind: Kind, caller: String, callee: String, salt: ByteArray): ByteArray =

@@ -34,8 +34,8 @@ class Far(
         fun onKeep()
         /** They'd like this phone to come and play. */
         fun onInvite(from: Friend, game: String)
-        /** Somebody's at the door, and has shown that they're a friend. */
-        fun onGuest(from: Friend, streams: Streams)
+        /** Somebody's at the door, and has shown that they're a friend. If it's one strand of a [Rope], [rope] says which. */
+        fun onGuest(from: Friend, streams: Streams, rope: String?)
     }
 
     /** Somebody new, who had this phone's code. */
@@ -52,6 +52,8 @@ class Far(
         val heard = ArrayDeque<Long>()
         /** They answered, and said that they don't know this phone. */
         var stranger = false
+        /** Which Ludus they had, the last time they were heard from. */
+        var build = 0
     }
 
     // The thread that answers calls reads these as well, so they're only ever swapped for new ones.
@@ -92,6 +94,7 @@ class Far(
     fun online(key: String) = mates[key]?.open?.isNotEmpty() == true
     fun here(key: String): Message.Here? = mates[key]?.takeIf { it.open.isNotEmpty() }?.here
     fun invited(key: String) = mates[key]?.invite != null
+    fun build(key: String) = mates[key]?.build ?: 0
     /** They've taken this phone off their list. */
     fun stranger(key: String) = mates[key]?.stranger == true
 
@@ -214,7 +217,7 @@ class Far(
                 now != turn -> hangUp(s)
                 caller.kind == Knock.Kind.ASK -> listen(caller.key, s)
                 f == null -> hangUp(s)
-                caller.kind == Knock.Kind.TABLE -> if (table) events.onGuest(f, s) else hangUp(s)
+                caller.kind == Knock.Kind.TABLE || caller.kind == Knock.Kind.STRAND -> if (table) events.onGuest(f, s, caller.rope.ifEmpty { null }) else hangUp(s)
                 else -> { settle(f.key); link(f.key, s, first = false) }
             }
         }
@@ -224,7 +227,7 @@ class Far(
         // Having the code is all that it takes to ask.
         if (kind == Knock.Kind.ASK) return Base32.read(token, Code.TOKEN)!! to Knock.Reply.WELCOME
         val f = friend(key) ?: return null
-        return unhex(f.secret) to if (kind == Knock.Kind.TABLE && !table) Knock.Reply.NO_TABLE else Knock.Reply.WELCOME
+        return unhex(f.secret) to if (kind != Knock.Kind.LINK && !table) Knock.Reply.NO_TABLE else Knock.Reply.WELCOME
     }
 
     /** If this phone was still waiting for a yes, being known by them is one. */
@@ -287,6 +290,7 @@ class Far(
             is Message.Here -> {
                 val here = message.copy(name = Host.tidy(message.name), guise = message.guise.takeIf { it.valid } ?: f.guise)
                 m.here = here
+                m.build = here.build
                 change(key) { it.copy(name = here.name, guise = here.guise) }
                 events.onChange()
             }
@@ -381,11 +385,11 @@ class Far(
         return if (t == null) call(f.key, Knock.Kind.LINK, unhex(f.secret), 0) else call(f.key, Knock.Kind.ASK, Base32.read(t, Code.TOKEN)!!, 0)
     }
 
-    private fun call(key: String, kind: Knock.Kind, secret: ByteArray, lane: Int): Pair<Streams, Knock.Reply> {
+    private fun call(key: String, kind: Knock.Kind, secret: ByteArray, lane: Int, rope: ByteArray = ByteArray(16)): Pair<Streams, Knock.Reply> {
         val s = node.dial(Onion.address(Base32.read(key, 32)!!), dialSeconds, lane)
         val tooLong = Pipe.timer.schedule({ hangUp(s) }, 45, TimeUnit.SECONDS)
         try {
-            return s to Knock.call(s, kind, me, key, secret)
+            return s to Knock.call(s, kind, me, key, secret, rope)
         } catch (e: Exception) {
             hangUp(s)
             throw e
@@ -423,26 +427,32 @@ class Far(
         line.start()
     }
 
-    /** Goes to a friend's table. Gives the connection, or else what they said, which is null if they couldn't be reached at all. */
-    fun visit(key: String, onDone: (Streams?, Knock.Reply?) -> Unit) {
+    /**
+     * Goes to a friend's table. Gives the connection, or else what they said, which is null if they couldn't be reached at all.
+     * With [rope], it's one strand of that.
+     */
+    fun visit(key: String, rope: ByteArray? = null, onDone: (Streams?, Knock.Reply?) -> Unit) {
         val f = friend(key)?.takeIf { !it.waiting } ?: return onDone(null, Knock.Reply.STRANGER)
         val now = turn
         val lane = ++lanes
         visits++
         thread(name = "ludus-far-visit", isDaemon = true) {
             // A way of its own each time, in case the last one was a bad one.
-            val got = runCatching { call(f.key, Knock.Kind.TABLE, unhex(f.secret), lane) }.getOrNull()
+            val got = runCatching { if (rope == null) call(f.key, Knock.Kind.TABLE, unhex(f.secret), lane) else call(f.key, Knock.Kind.STRAND, unhex(f.secret), lane, rope) }.getOrNull()
             main {
                 visits--
                 if (got != null && got.second != Knock.Reply.WELCOME) hangUp(got.first)
                 if (got != null && now != turn) hangUp(got.first)
-                if (got == null && ready) worker.execute { runCatching { node.forget() } }
+                // Unless others are still on their way, which it would trip up.
+                if (got == null && ready && visits == 0 && !busy()) worker.execute { runCatching { node.forget() } }
                 onDone(got?.first?.takeIf { got.second == Knock.Reply.WELCOME && now == turn }, got?.second)
                 if (visits == 0 && dialling == 0) next(waitMs.first)
             }
         }
     }
     private var lanes = 0
+    /** Whether this phone's already connected to a table far away, so that one more way there that can't be found is no reason to start looking afresh. */
+    var busy: () -> Boolean = { false }
 
     private fun hangUp(s: Streams) { thread(isDaemon = true) { runCatching { s.close() } } }
 

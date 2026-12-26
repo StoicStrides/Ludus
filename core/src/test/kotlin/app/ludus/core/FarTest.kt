@@ -83,14 +83,14 @@ class FarTest {
         val node = net.Phone(key)
         var kept: List<Friend> = emptyList()
         val invites = ArrayList<Pair<String, String>>()
-        val guests = ArrayList<Pair<Friend, Streams>>()
+        val guests = ArrayList<Triple<Friend, Streams, String?>>()
         var far = make()
         fun make(): Far = Far(seed, key, Base32.write(Random(name.hashCode()).nextBytes(Code.TOKEN)), kept, node, main, this, 60L..400L, 5).also { it.say(Message.Here(name, Guise(name.length % 16, 3), 9)) }
         init { everyone += this }
         override fun onChange() = Unit
         override fun onKeep() { kept = far.friends }
         override fun onInvite(from: Friend, game: String) { invites += from.name to game }
-        override fun onGuest(from: Friend, streams: Streams) { guests += from to streams }
+        override fun onGuest(from: Friend, streams: Streams, rope: String?) { guests += Triple(from, streams, rope) }
         fun knows(o: Person) = far.friends.firstOrNull { it.key == o.key }
         fun sees(o: Person) = far.online(o.key) && knows(o)?.waiting == false
     }
@@ -235,7 +235,7 @@ class FarTest {
             return Knock.call(s, kind, key, a.key, secret).also { s.close() }
         }
         // They know Bob's address, and Ann's, but not what the two of them know.
-        for (kind in listOf(Knock.Kind.LINK, Knock.Kind.TABLE)) {
+        for (kind in listOf(Knock.Kind.LINK, Knock.Kind.TABLE, Knock.Kind.STRAND)) {
             assertEquals(Knock.Reply.STRANGER, knock(kind, b.key, Random.nextBytes(32)))
             assertEquals(Knock.Reply.STRANGER, knock(kind, Base32.write(Random.nextBytes(32)), Random.nextBytes(32)))
         }
@@ -306,7 +306,7 @@ class FarTest {
             if (s != null) Line(s, true, main, { g.open(it) }, { l, m -> g.hear(l, m) }, { g.lost(it); views.remove(k) }, far = true).start()
         }
         val each = {
-            while (a.guests.isNotEmpty()) { val (_, s) = a.guests.removeAt(0); Line(s, false, main, {}, { l, m -> host.hear(l, m) }, { host.lost(it) }, far = true).start() }
+            while (a.guests.isNotEmpty()) { val s = a.guests.removeAt(0).second; Line(s, false, main, {}, { l, m -> host.hear(l, m) }, { host.lost(it) }, far = true).start() }
             host.tick()
         }
         guests.indices.forEach(::sit)
@@ -334,6 +334,31 @@ class FarTest {
         assertTrue("they got to play ($played)", played > 3 || mine!!.show?.over == true)
         assertTrue("and nobody was thrown out for being slow", mine!!.seats.all { it.here })
         host.close()
+    }
+
+    @Test fun `a seat can have several strands, and only its owner can add to it`() {
+        val a = Person("Ann", 1); val b = Person("Bob", 2); val c = Person("Cat", 3)
+        befriend(a, b); befriend(a, c)
+        a.far.table = true
+        val ropes = HashMap<String, Rope>()
+        val heard = ArrayList<String>()
+        val each = {
+            while (a.guests.isNotEmpty()) {
+                val (who, s, id) = a.guests.removeAt(0)
+                ropes.getOrPut(who.name + id!!) { Rope(main, {}, { _, m -> heard += "${who.name} ${(m as Message.Ping).stamp}" }, {}).also { it.start() } }.add(s)
+            }
+        }
+        val id = Random.nextBytes(16)
+        fun rope(p: Person) = Rope(main, {}, { _, _ -> }, {}, dial = { done -> p.far.visit(a.key, id, done) }).also { it.start() }
+        val bobs = rope(b); val cats = rope(c)
+        assertTrue(run(8_000, each) { bobs.strands == 4 && cats.strands == 4 })
+        assertEquals("the same number, but two different people", 2, ropes.size)
+        bobs.send(Message.Ping(1)); cats.send(Message.Ping(2))
+        assertTrue(run(3_000, each) { heard.size == 2 })
+        assertEquals(setOf("Bob 1", "Cat 2"), heard.toSet())
+        a.far.table = false
+        bobs.cut(); ropes.values.forEach { it.cut() }
+        assertTrue("once the table's gone, so are they", run(6_000, each) { bobs.refused == Knock.Reply.NO_TABLE })
     }
 
     @Test fun `a phone that changes networks starts afresh, and is found again`() {

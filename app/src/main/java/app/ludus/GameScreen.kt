@@ -190,7 +190,7 @@ fun GameScreen(model: LudusModel, onRules: (Game) -> Unit, onEmotes: () -> Unit,
             if (watching || tray) Tray(model, Modifier.align(Alignment.BottomCenter), if (tray && !watching) ({ tray = false }) else null, onEmotes, shout)
             asking?.let { (cards, ask) -> Asking(show, view, ask, onPick = { stage.send(Act(show.play, cards, it)); asking = null }) { asking = null; stage.drop() } }
             if (seat >= 0) Throwing(view.seat(seat)?.name ?: "", onPick = { what -> view.seat(seat)?.let { model.toss(it.key, what) }; seat = -1 }) { seat = -1 }
-            if (model.step == Step.LOST) Panel(Modifier.align(Alignment.TopCenter).padding(24.dp, 120.dp)) { Say("Lost the host. Trying to get back in…", color = style.onPanel.c(), bold = true) }
+            if (model.step == Step.LOST || model.faint) Panel(Modifier.align(Alignment.TopCenter).padding(24.dp, 120.dp)) { Say("Lost the host. Trying to get back in…", color = style.onPanel.c(), bold = true) }
             Results(model, view, show)
             if (model.inviting) { if (show.over) LaunchedEffect(Unit) { model.inviting(false) } else InviteSheet(model) { model.inviting(false) } }
         }

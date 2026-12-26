@@ -61,7 +61,9 @@ class Updater(private val context: Context, private val post: (() -> Unit) -> Un
 
     /** Whether there's a game on, which comes first. */
     var playing = false
-        set(value) { field = value; fetch?.ahead = if (value) 1 else Update.AHEAD }
+        set(value) { field = value; fetch?.ahead = ahead(wire) }
+    /** Several ways there can each carry some, and then no card has to wait behind them either. */
+    private fun ahead(from: Wire?) = if (from is app.ludus.core.Rope) (if (playing) 4 else 20) else if (playing) 1 else Update.AHEAD
 
     /** Another phone says what it's got. */
     fun offered(from: Wire, it: Message.Other) {
@@ -71,7 +73,7 @@ class Updater(private val context: Context, private val post: (() -> Unit) -> Un
         if (going != null && going.build == it.build && going.size == it.size) { state = State.FETCHING; return going.begin(from::send) }
         drop()
         size = it.size
-        fetch = Update.Fetch(it.build, it.size) { bytes -> out?.write(bytes) }.also { f -> if (playing) f.ahead = 1 }
+        fetch = Update.Fetch(it.build, it.size) { bytes -> out?.write(bytes) }.also { f -> f.ahead = ahead(from) }
         state = State.OFFERED
     }
 
