@@ -1,4 +1,9 @@
 # What each version changed, with the latest first. A release can't be built until its number is here.
+[9]
+Play with friends who aren’t in the same place. Tap Friends on the home screen, then send them your code.
+Invite friends to your table, or join theirs, from Friends or from the lobby.
+Give each friend their real name, so you know who’s who if they change it in games. Only you can see it.
+Ludus only uses the internet while you’re online in Friends. Tables nearby still use Bluetooth.
 [8]
 Patch notes like these show up once after each update.
 [7]

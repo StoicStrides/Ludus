@@ -147,7 +147,7 @@ private fun Fan(game: Game, away: () -> Float, modifier: Modifier) {
 }
 
 @Composable
-fun HomeScreen(model: LudusModel, onSettings: () -> Unit, onRules: (Game) -> Unit, onYou: () -> Unit, onJoin: () -> Unit) {
+fun HomeScreen(model: LudusModel, onSettings: () -> Unit, onRules: (Game) -> Unit, onYou: () -> Unit, onFriends: () -> Unit, onJoin: () -> Unit) {
     val s = LocalStyle.current
     val pager = rememberPagerState(model.choices.game.ordinal) { Game.entries.size }
     val scope = rememberCoroutineScope()
@@ -174,6 +174,7 @@ fun HomeScreen(model: LudusModel, onSettings: () -> Unit, onRules: (Game) -> Uni
                 Title(game.title, 40.sp, Modifier.padding(horizontal = 16.dp), align = TextAlign.Center)
                 Gap(4.dp)
                 Say(game.line, Modifier.padding(horizontal = 28.dp), 18.sp, align = TextAlign.Center)
+                Word("How to play") { onRules(game) }
             }
         }
         Row(Modifier.padding(vertical = 6.dp), Arrangement.spacedBy(2.dp)) {
@@ -186,7 +187,7 @@ fun HomeScreen(model: LudusModel, onSettings: () -> Unit, onRules: (Game) -> Uni
             Push("Set up a table", Modifier.fillMaxWidth(), tall = 60.dp, size = 22.sp) { model.set(Game.entries[pager.targetPage]) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Push("Join a table", Modifier.weight(1f), Kind.QUIET) { if (model.choices.name.isBlank()) model.choose(model.choices.copy(name = "")); onJoin() }
-                Push("How to play", Modifier.weight(1f), Kind.QUIET) { onRules(Game.entries[pager.targetPage]) }
+                Push("Friends", Modifier.weight(1f), Kind.QUIET, onClick = onFriends)
             }
         }
         Gap(14.dp)
@@ -253,7 +254,7 @@ private val LIMITS = listOf(0, 5, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 75, 90,
 private fun clock(seconds: Int) = when { seconds == 0 -> "Off"; seconds < 60 -> "${seconds} s"; seconds % 60 == 0 -> "${seconds / 60} min"; else -> "${seconds / 60}:${"%02d".format(seconds % 60)}" }
 
 @Composable
-fun LobbyScreen(model: LudusModel, onRules: (Game) -> Unit, onYou: () -> Unit, onOpen: (Boolean) -> Unit, onLeave: () -> Unit, onStart: () -> Unit) {
+fun LobbyScreen(model: LudusModel, onRules: (Game) -> Unit, onYou: () -> Unit, onFriends: () -> Unit, onOpen: (Boolean) -> Unit, onLeave: () -> Unit, onStart: () -> Unit) {
     val view = model.view ?: return
     val s = LocalStyle.current
     val host = model.hosting
@@ -300,6 +301,7 @@ fun LobbyScreen(model: LudusModel, onRules: (Game) -> Unit, onYou: () -> Unit, o
             if (model.open) Title("Table ${view.number}", 40.sp, Modifier.fillMaxWidth().padding(vertical = 4.dp), ink, TextAlign.Center)
             model.problem?.let { Say(it, size = 15.sp, color = ink) }
         }
+        if (host) FarPanel(model, onFriends)
         if (game != Game.SNAP) Panel(gap = 4.dp) {
             Title("Pace", 19.sp, color = ink)
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -327,6 +329,7 @@ fun LobbyScreen(model: LudusModel, onRules: (Game) -> Unit, onYou: () -> Unit, o
 fun LookingScreen(model: LudusModel, onYou: () -> Unit) {
     val joining = model.joining
     val ink = LocalStyle.current.onPanel.c()
+    model.towards?.let { return Page("Joining ${it.name}", "Cancel", model::leave) { OnTheWay(model, it) } }
     Page("Join a table", "Back", model::leave) {
         Panel {
             Row(Modifier.fillMaxWidth().clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Change how you look", role = Role.Button) { Feel.tap(); onYou() }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
@@ -353,7 +356,9 @@ fun EndedScreen(model: LudusModel) = Page("Table closed", "Home", model::leave) 
         null -> "The connection to the host was lost, and it didn’t come back."
     }, size = 20.sp)
     UpdatePanel(model)
-    Push("Find another table", Modifier.fillMaxWidth()) { model.look() }
+    val friend = model.towards
+    if (friend == null) Push("Find another table", Modifier.fillMaxWidth()) { model.look() }
+    else if (model.refusal != Refusal.REMOVED && model.refusal != Refusal.DIFFERENT_VERSION) Push("Try ${friend.name}’s table again", Modifier.fillMaxWidth()) { model.visit(friend) }
 }
 
 @Composable
@@ -393,7 +398,7 @@ fun SettingsScreen(model: LudusModel, onCards: () -> Unit, onYou: () -> Unit, on
         }
         Panel {
             Title("Private by design", 19.sp, color = ink)
-            Say("Ludus can’t go online: it never asks Android for the internet. It collects nothing, and phones only talk to each other over encrypted Bluetooth.", color = ink)
+            Say("Ludus stays off the internet unless you go online in Friends. Then it goes straight to your friends’ phones through Tor, which runs inside Ludus, with no server in between. Everything between phones is encrypted, nearby or far away, and nothing is collected.", color = ink)
             var licences by rememberSaveable { mutableStateOf(false) }
             Say("The court cards were drawn by Byron Knoll, who gave them to the public domain.", color = ink)
             Word(if (licences) "Hide the font licences" else "Show the font licences", color = ink) { licences = !licences }

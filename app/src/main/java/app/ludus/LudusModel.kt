@@ -10,30 +10,36 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import app.ludus.core.Act
 import app.ludus.core.Emote
+import app.ludus.core.Friend
 import app.ludus.core.Game
 import app.ludus.core.Guest
 import app.ludus.core.Guise
 import app.ludus.core.Handshake
 import app.ludus.core.Host
 import app.ludus.core.House
+import app.ludus.core.Knock
 import app.ludus.core.Line
+import app.ludus.core.Message
+import app.ludus.core.Node
 import app.ludus.core.Refusal
 import app.ludus.core.Streams
 import app.ludus.core.View
 import app.ludus.core.Words
+import kotlin.concurrent.thread
 import kotlin.random.Random
 
 /** Where this phone has got to. */
 enum class Step { HOME, LOOKING, JOINING, IN, LOST, ENDED }
 
 /** A table, whether this phone set it up or joined it. Playing alone is a table that nobody else has been let in to. */
-class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : AndroidViewModel(app) {
-    constructor(app: Application) : this(app, { BleRadio(app, it) })
+class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio, node: Node) : AndroidViewModel(app) {
+    constructor(app: Application) : this(app, { BleRadio(app, it) }, Tor(app))
 
     private val main = Handler(Looper.getMainLooper())
     private val radio = radio { problem = it }
     private val store = Store(app)
     val updater = Updater(app, ::post)
+    val friends = Friends(app, store, node, ::post, ::farGuest, ::moved)
 
     // New every time Ludus starts, and only ever sent to the host. It's how a phone that drops out gets its place back.
     private val id = Handshake.random(8).joinToString("") { "%02x".format(it) }
@@ -69,6 +75,16 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     var open by mutableStateOf(false)
         private set
     val hosting: Boolean get() = host != null
+    /** Whether friends who are far away can sit down at this table. */
+    var openFar by mutableStateOf(false)
+        private set
+    /** The friend whose table this phone is at, or on its way to. */
+    var towards by mutableStateOf<Friend?>(null)
+        private set
+    /** Why a friend's table couldn't be reached. */
+    var farProblem by mutableStateOf<String?>(null)
+        private set
+    fun clearProblem() { farProblem = null }
 
     private var host: Host? = null
     private var guest: Guest? = null
@@ -82,12 +98,13 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     private var lostAt = 0L
     private var tries = 0
 
-    init { feel() }
+    init { feel(); say(); if (choices.stay) friends.go(true) }
 
     fun choose(new: Choices) {
         choices = new
         store.choices = new
         feel()
+        say()
     }
 
     private fun feel() {
@@ -110,8 +127,9 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     private fun now() = (if (stoppedAt > 0) stoppedAt else SystemClock.elapsedRealtime()) - skipped
 
     fun pause(yes: Boolean) {
+        if (!yes) friends.back()
         if (yes == stoppedAt > 0) return
-        if (yes) { if (host != null && view?.seats.orEmpty().none { !it.bot && it.key != id }) stoppedAt = SystemClock.elapsedRealtime() }
+        if (yes) { if (host != null && !openFar && view?.seats.orEmpty().none { !it.bot && it.key != id }) stoppedAt = SystemClock.elapsedRealtime() }
         else { skipped += SystemClock.elapsedRealtime() - stoppedAt; stoppedAt = 0 }
     }
 
@@ -125,6 +143,16 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         if (show != null && show.game == Game.TASTE) for (text in show.texts.values) Words.mark(text).let { if (noted.add(it)) fresh += it }
         if (show?.round != before || show?.over == true) note()
         onView?.invoke(new)
+        say()
+    }
+
+    /** Lets friends know how this phone's getting on, if it's online. */
+    private fun say() {
+        val v = view
+        val playing = v?.show?.over == false
+        friends.far.say(Message.Here(Host.tidy(choices.name), choices.guise, updater.copy.build, v?.game?.name.orEmpty(), v?.seats?.count { it.here } ?: 0, playing, openFar))
+        // Looking for people takes some doing, so it can wait until the cards are down.
+        friends.far.resting = playing
     }
 
     /** Writes down what has come up, so that it's kept for last next time. */
@@ -159,9 +187,43 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         if (!yes) return radio.rest()
         // The computers were only keeping the seats warm. They can always be added again.
         if (view?.show == null) view?.seats.orEmpty().filter { it.bot }.forEach { h.remove(it.key) }
-        radio.host(h.number) { streams ->
-            Line(streams, first = false, ::post, {}, { l, m -> if (host === h) h.hear(l, m) }, { h.lost(it); updater.lost(it); lines.remove(it) }).also { lines += it }.start()
-        }
+        radio.host(h.number) { streams -> seat(h, streams, far = false) }
+    }
+
+    /** The same for friends who are far away. That needs the internet, so this phone goes online if it isn't yet. */
+    fun openFar(yes: Boolean) {
+        val h = host ?: return
+        openFar = yes
+        friends.far.table = yes
+        if (yes) {
+            friends.go(true)
+            if (!open && view?.show == null) view?.seats.orEmpty().filter { it.bot }.forEach { h.remove(it.key) }
+            Away.keep(getApplication(), true)
+        } else friends.far.uninvite()
+        say()
+    }
+
+    /** Asks a friend to come and play, and sets up a table first if there isn't one. */
+    fun invite(pal: Pal) {
+        if (host == null) { if (step == Step.IN) return; set(choices.game) }
+        if (!openFar) openFar(true)
+        say()
+        friends.far.invite(pal.key, view?.game?.name ?: choices.game.name)
+    }
+
+    private fun farGuest(from: Friend, streams: Streams) {
+        val h = host?.takeIf { openFar } ?: return Unit.also { thread(isDaemon = true) { runCatching { streams.close() } } }
+        friends.far.uninvite(from.key)
+        seat(h, streams, far = true)
+    }
+
+    private fun seat(h: Host, streams: Streams, far: Boolean) =
+        Line(streams, first = false, ::post, {}, { l, m -> if (host === h) h.hear(l, m) }, { h.lost(it); updater.lost(it); lines.remove(it) }, far).also { lines += it }.start()
+
+    /** The phone has changed networks. What was connected over the old one is dead, even if nobody's noticed yet. */
+    private fun moved() {
+        lines.filter { it.far }.forEach { it.close() }
+        line?.takeIf { it.far }?.close()
     }
 
     fun change(game: Game, house: Set<House>) {
@@ -220,6 +282,54 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         if (step == Step.LOOKING) guest = guest()
     }
 
+    /** Goes to a friend's table, wherever they are. */
+    fun visit(friend: Friend) {
+        leave()
+        farProblem = null
+        friends.decline()
+        friends.go(true)
+        guest = guest()
+        towards = friend
+        tries = 1
+        step = Step.JOINING
+        call()
+    }
+
+    private fun call() {
+        val g = guest ?: return
+        val f = towards ?: return
+        // It may only just have gone online.
+        if (friends.percent < 100) return Unit.also { if (step == Step.JOINING || step == Step.LOST) main.postDelayed({ if (guest === g && line == null) { if (step == Step.LOST && over()) end(null) else call() } }, 1_000) }
+        friends.visit(f.key) { streams, reply ->
+            when {
+                guest !== g -> streams?.let { s -> thread(isDaemon = true) { runCatching { s.close() } } }
+                streams != null -> { Away.keep(getApplication(), true); greet(g, streams, far = true) }
+                reply == Knock.Reply.NO_TABLE && step == Step.LOST -> end(Refusal.CLOSED)
+                reply == Knock.Reply.NO_TABLE -> cantVisit("${f.name} hasn’t got a table open for friends any more.")
+                reply == Knock.Reply.STRANGER -> cantVisit("${f.name}’s phone doesn’t know this one any more. Add each other again.")
+                else -> dropped()
+            }
+        }
+    }
+
+    private fun over() = SystemClock.elapsedRealtime() - lostAt > FAR_GIVE_UP
+
+    private fun cantVisit(why: String) {
+        leave()
+        farProblem = why
+    }
+
+    /** The same as for a table nearby, with more patience. */
+    private fun farDropped(f: Friend) {
+        val g = guest
+        fun again(ms: Long) { main.postDelayed({ if (guest === g && line == null && towards != null) call() }, ms) }
+        if (step == Step.JOINING) return if (tries++ < 4) again(1_500) else cantVisit("Couldn’t get through to ${f.name}. Check that they’ve still got Ludus open, and try again.")
+        if (step != Step.IN && step != Step.LOST) return
+        if (step == Step.IN) lostAt = SystemClock.elapsedRealtime()
+        step = Step.LOST
+        if (over()) end(null) else again(1_500)
+    }
+
     fun join(game: Found) {
         if (guest == null || step != Step.LOOKING) return
         joining = game
@@ -234,22 +344,24 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         radio.join(game) { streams -> if (guest === g) { if (streams == null) dropped() else greet(g, streams) } }
     }
 
-    private fun greet(g: Guest, streams: Streams) {
+    private fun greet(g: Guest, streams: Streams, far: Boolean = false) {
         line = Line(
             streams, first = true, ::post,
             onOpen = { if (line === it && guest === g) g.open(it) else it.close() },
             onMessage = { l, m -> g.hear(l, m) },
             onClosed = { g.lost(it); updater.lost(it); if (guest === g && step == Step.ENDED) hungUp = true; if (line === it && guest === g) dropped() },
+            far = far,
         ).also { mine ->
             mine.start()
             // It should be over in a second or two. If it isn't, start again.
-            main.postDelayed({ if (line === mine && step != Step.IN && step != Step.ENDED) mine.close() }, 12_000)
+            main.postDelayed({ if (line === mine && step != Step.IN && step != Step.ENDED) mine.close() }, if (far) 50_000 else 12_000)
         }
     }
 
     /** The connection failed or went away. Someone who was at the table keeps trying to get back for a while. */
     private fun dropped() {
         line = null
+        towards?.let { return farDropped(it) }
         val game = joining ?: return
         val time = SystemClock.elapsedRealtime()
         if (step == Step.JOINING) {
@@ -298,6 +410,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         guest?.leave()
         guest = null
         radio.rest()
+        Away.keep(getApplication(), false)
         refusal = why
         step = Step.ENDED
     }
@@ -332,6 +445,11 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         line = null
         radio.rest()
         open = false
+        openFar = false
+        towards = null
+        friends.far.table = false
+        friends.far.uninvite()
+        Away.keep(getApplication(), false)
         view = null
         games = emptyList()
         joining = null
@@ -339,9 +457,10 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         refusal = null
         hungUp = false
         step = Step.HOME
+        say()
     }
 
-    override fun onCleared() = leave()
+    override fun onCleared() { leave(); friends.go(false) }
 
     private fun post(what: () -> Unit) {
         main.post(what)
@@ -349,5 +468,6 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
 
     private companion object {
         const val GIVE_UP = 90_000L
+        const val FAR_GIVE_UP = 300_000L
     }
 }

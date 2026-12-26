@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- INTERNET isn't here, on purpose. Without it, Android itself keeps Ludus offline. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- To find and connect to the other players' phones. Only asked for when you host or join a game. -->
@@ -9,6 +8,15 @@
         android:name="android.permission.BLUETOOTH_SCAN"
         android:usesPermissionFlags="neverForLocation" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Only for playing with friends who are far away, once somebody goes online. It goes through Tor and nothing
+         else, and the build fails if any other part of Ludus could open a connection. See gradle/privacy.gradle.kts. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Keeps a table with somebody far away at it going while its host looks at a message. Android wants the last
+         of these for that, although Ludus never changes anything about the network. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <!-- To hand over a newer Ludus that came from another player's phone. Android still asks first. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -34,6 +42,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service
+            android:name=".Away"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="app.ludus.files"

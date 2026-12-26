@@ -131,19 +131,19 @@ fun UpdatePanel(model: LudusModel) {
     if (u.given >= 0 && u.state == Updater.State.NONE) Panel {
         Title(if (u.given >= 1f) "They’ve got the new version" else "Passing on the new version", 19.sp, color = ink)
         Bar(u.given)
-        Say(if (u.given >= 1f) "Once it’s installed on their phone, they can join again." else "Keep the two phones near each other.", size = 15.sp, color = ink)
+        Say(if (u.given >= 1f) "Once it’s installed on their phone, they can join again." else if (model.openFar) "Keep Ludus open on both phones." else "Keep the two phones near each other.", size = 15.sp, color = ink)
     }
     if (u.state != Updater.State.NONE) Panel {
         when (u.state) {
             Updater.State.OFFERED -> {
                 Title("There’s a newer Ludus here", 19.sp, color = ink)
-                Say("This phone can copy it straight from the other one over Bluetooth. It’s $size, so it takes a minute or two.", color = ink)
+                Say("This phone can copy it straight from the other one. It’s $size, so it takes a few minutes.", color = ink)
                 Push("Get it", Modifier.fillMaxWidth()) { u.get() }
             }
             Updater.State.FETCHING -> {
                 Title(if (u.waiting) "Waiting for the other phone" else "Copying the new Ludus", 19.sp, color = ink)
                 Bar(u.got)
-                Say(if (u.waiting) "It’ll carry on from here when you’re back at the same table." else "${(u.got * 100).toInt()}% of $size. Keep the two phones near each other.", size = 15.sp, color = ink)
+                Say(if (u.waiting) "It’ll carry on from here when you’re back at the same table." else "${(u.got * 100).toInt()}% of $size. ${if (model.towards != null) "Keep Ludus open on both phones." else "Keep the two phones near each other."}", size = 15.sp, color = ink)
             }
             Updater.State.CHECKING -> Title("Checking it", 19.sp, color = ink)
             Updater.State.READY -> {

@@ -18,16 +18,18 @@ class Line(
     private val onOpen: (Line) -> Unit,
     private val onMessage: (Line, Message) -> Unit,
     private val onClosed: (Line) -> Unit,
+    /** It goes over the internet, where everything takes longer and a few seconds of silence don't mean much. */
+    override val far: Boolean = false,
 ) : Wire, Pipe.Handler {
     private val done = AtomicBoolean()
     @Volatile private var pipe: Pipe? = null
 
     fun start() = thread(name = "ludus-hello", isDaemon = true) {
-        val tooLong = Pipe.timer.schedule({ runCatching { streams.close() } }, 10, TimeUnit.SECONDS)
+        val tooLong = Pipe.timer.schedule({ runCatching { streams.close() } }, if (far) 45 else 10, TimeUnit.SECONDS)
         try {
             val keys = Handshake.run(streams.input, streams.output, first)
             // It has to be in place before it starts, because the very first message can go out straight away.
-            Pipe(streams, keys, this, quietMs = 8_000).also { pipe = it }.start()
+            Pipe(streams, keys, this, quietMs = if (far) 25_000 else 8_000).also { pipe = it }.start()
         } catch (_: IOException) {
             runCatching { streams.close() }
             finish()

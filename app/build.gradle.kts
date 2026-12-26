@@ -15,6 +15,9 @@ android {
         // Goes up each time, so every build installs over the previous one.
         versionCode = (System.getenv("LUDUS_BUILD") ?: System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionName = "0.2.$versionCode"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Every phone with Android 13 or later has one of these. Tor is big, so leave out the rest.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -31,13 +34,16 @@ android {
     }
 
     buildTypes {
-        debug { signingConfigs.findByName("release")?.let { signingConfig = it } }
+        // The emulator needs its own.
+        debug { signingConfigs.findByName("release")?.let { signingConfig = it }; ndk { abiFilters += "x86_64" } }
         release {
             // Small enough to pass from phone to phone over Bluetooth.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "keep.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // Only to try the finished app on GitHub's emulator, which is a different kind of machine from a phone.
+            if (System.getenv("LUDUS_EMULATOR") != null) ndk { abiFilters += "x86_64" }
         }
     }
 
@@ -47,8 +53,13 @@ android {
     }
     buildFeatures { compose = true }
     // Otherwise the APK carries an encrypted list of its libraries that only Google can read.
+    // Packed away, which halves how long Tor takes to pass from phone to phone.
+    packaging { jniLibs.useLegacyPackaging = true }
     dependenciesInfo { includeInApk = false; includeInBundle = false }
 }
+
+// TorTest needs a newer Java than Android does, because the Tor library was built with one.
+tasks.withType<Test>().configureEach { System.getenv("LUDUS_TEST_JAVA")?.let { executable = "$it/bin/java" } }
 
 kotlin {
     compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
@@ -63,9 +74,19 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.10.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
+    // Reaches friends who are far away, without a server. It only runs while somebody has gone online.
+    implementation("info.guardianproject:tor-android:0.4.9.18.1")
+
+    testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test:rules:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
 }
 
 apply(from = rootProject.file("gradle/privacy.gradle.kts"))
+
+// The Tor library says that it wants a newer SDK, but uses nothing from it.
+tasks.configureEach { if (name.matches(Regex("check.*AarMetadata"))) enabled = false }
 
 // Everybody's told what's new after an update, so a release has to say something.
 val checkNews = tasks.register("checkNews") {

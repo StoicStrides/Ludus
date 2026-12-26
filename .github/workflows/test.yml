@@ -1,0 +1,60 @@
+name: Test Ludus
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      # The Tor library was built with a newer Java than Android needs, so its test runs with that.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+      - run: echo "LUDUS_TEST_JAVA=$JAVA_HOME" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: The rules, hosting and friends
+        run: ./gradlew --console=plain :core:test
+      - name: Three phones over Tor, in a network of its own
+        run: |
+          sudo apt-get install -y -q tor > /dev/null
+          python3 app/src/test/tor/network.py /tmp/tornet
+          LUDUS_TOR_NET=/tmp/tornet ./gradlew --console=plain :app:testDebugUnitTest
+          python3 app/src/test/tor/network.py /tmp/tornet stop
+      - name: It still builds, and still can't go online any other way
+        run: LUDUS_BUILD=$(sed -n 's/^\[\([0-9]*\)\]$/\1/p' app/src/main/assets/news.txt | head -1) ./gradlew --console=plain :app:assembleRelease
+      - name: Say how the tests went
+        if: always()
+        run: python3 .github/failed-tests.py core/build/test-results; python3 .github/failed-tests.py app/build/test-results
+
+  # Starting Tor and talking to it only happens on Android, and only the real network behaves like the real network.
+  on-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Play on Android, over the real Tor network
+        run: .github/emulator.sh
+      - name: Say how the tests went
+        if: always()
+        run: python3 .github/failed-tests.py app/build/outputs/androidTest-results

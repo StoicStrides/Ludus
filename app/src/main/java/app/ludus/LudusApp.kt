@@ -41,6 +41,7 @@ fun LudusApp(model: LudusModel) {
     var leaving by rememberSaveable { mutableStateOf(false) }
     var dressing by rememberSaveable { mutableStateOf(false) }
     var emoting by rememberSaveable { mutableStateOf(false) }
+    var friends by rememberSaveable { mutableStateOf(false) }
     var rules by rememberSaveable { mutableStateOf<Game?>(null) }
     /** The rules are being shown before a first game, so putting them away starts it. */
     var first by rememberSaveable { mutableStateOf(false) }
@@ -62,10 +63,10 @@ fun LudusApp(model: LudusModel) {
         "cards" -> BackHandler { writing = false }
         "settings" -> BackHandler { settings = false }
         "game" -> BackHandler { leaving = true }
-        "lobby" -> BackHandler { if (model.hosting && !model.open) model.leave() else leaving = true }
+        "lobby" -> BackHandler { if (model.hosting && !model.open && !model.openFar) model.leave() else leaving = true }
         else -> BackHandler { model.leave() }
     }
-    LaunchedEffect(scene) { if (scene != "game" && scene != "lobby") leaving = false; if (scene == "game") dressing = false }
+    LaunchedEffect(scene) { if (scene != "game" && scene != "lobby") leaving = false; if (scene == "game") dressing = false; if (scene != "home") friends = false }
 
     Box(Modifier.fillMaxSize().background(LocalStyle.current.deep.c())) {
         if (scene != "game") Table()
@@ -77,13 +78,13 @@ fun LudusApp(model: LudusModel) {
             },
         ) { now ->
             when (now) {
-                "home" -> HomeScreen(model, onSettings = { settings = true }, onRules = { rules = it }, onYou = { dressing = true }, onJoin = nearbyToJoin)
+                "home" -> HomeScreen(model, onSettings = { settings = true }, onRules = { rules = it }, onYou = { dressing = true }, onFriends = { friends = true }, onJoin = nearbyToJoin)
                 "settings" -> SettingsScreen(model, onCards = { writing = true }, onYou = { dressing = true }, onEmotes = { emoting = true }) { settings = false }
                 "cards" -> CardsScreen(model) { writing = false }
                 "looking" -> LookingScreen(model) { dressing = true }
                 "ended" -> EndedScreen(model)
                 "lobby" -> LobbyScreen(
-                    model, onRules = { rules = it }, onYou = { dressing = true }, onOpen = { if (it) nearbyToOpen() else model.open(false) }, onLeave = { if (model.hosting && !model.open) model.leave() else leaving = true },
+                    model, onRules = { rules = it }, onYou = { dressing = true }, onFriends = { friends = true }, onOpen = { if (it) nearbyToOpen() else model.open(false) }, onLeave = { if (model.hosting && !model.open && !model.openFar) model.leave() else leaving = true },
                     onStart = { val game = model.view?.game; if (game != null && game !in model.choices.learned) { first = true; rules = game } else model.start() },
                 )
                 else -> GameScreen(model, onRules = { rules = it }, onEmotes = { emoting = true }, onLeave = { leaving = true })
@@ -92,6 +93,10 @@ fun LudusApp(model: LudusModel) {
         if (dressing && scene != "game" && scene != "ended") YouSheet(model) { dressing = false }
         // On top of everything, because it can be opened in the middle of a game.
         if (emoting) { Table(); EmotesScreen(model) { emoting = false } }
+        LaunchedEffect(model.farProblem) { if (model.farProblem != null) friends = true }
+        if (friends) { Table(); FriendsScreen(model) { friends = false; model.clearProblem() } }
+        // People who want to be friends, or to play, can wait until the end of a game.
+        if (scene != "game" && scene != "looking") Callers(model, busy = scene == "lobby")
         if (scene == "home" && model.news.isNotEmpty()) NewsSheet(model.news, model::read)
         rules?.let { game -> RulesSheet(game, view?.house ?: model.choices.house, if (first) "Got it. Deal!" else "Got it") { ok -> rules = null; if (first && ok) model.start(); first = false } }
     }
@@ -102,7 +107,7 @@ fun LudusApp(model: LudusModel) {
             onDismissRequest = { leaving = false },
             title = { Title(if (!model.hosting) "Leave the table?" else if (company) "Close the table?" else "Stop this game?", androidx.compose.ui.unit.TextUnit(22f, androidx.compose.ui.unit.TextUnitType.Sp), color = LocalStyle.current.onPanel.c()) },
             text = { Say(if (!model.hosting) "A computer will play your cards. You can come back while the table’s still open." else if (company) "It ends for everyone." else "You’ll lose where you’d got to.", color = LocalStyle.current.onPanel.c()) },
-            confirmButton = { Word(if (!model.hosting) "Leave" else if (company) "Close it" else "Stop", color = LocalStyle.current.onPanel.c()) { leaving = false; if (model.hosting && !company && !model.open && view.show != null) model.lobby() else model.leave() } },
+            confirmButton = { Word(if (!model.hosting) "Leave" else if (company) "Close it" else "Stop", color = LocalStyle.current.onPanel.c()) { leaving = false; if (model.hosting && !company && !model.open && !model.openFar && view.show != null) model.lobby() else model.leave() } },
             dismissButton = { Word("Keep playing", color = LocalStyle.current.onPanel.c()) { leaving = false } },
         )
     }

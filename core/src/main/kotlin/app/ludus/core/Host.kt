@@ -4,6 +4,8 @@ import kotlin.random.Random
 
 /** A way of reaching one other phone. It could be Bluetooth, or anything else that keeps messages in order. */
 interface Wire {
+    /** Whether they're somewhere else entirely, so that answers take longer to come back. */
+    val far: Boolean get() = false
     fun send(message: Message)
     fun close()
 }
@@ -41,12 +43,14 @@ class Host(
         var wins = 0
         var place = -1
         var lostAt = 0L
+        /** Whether they were far away when they were lost. It takes longer to get back from there. */
+        var wasFar = false
         val trips = ArrayDeque<Long>()
         /** The cards they brought with them. */
         var words = Words()
 
         /** The longest that a message has recently taken to get there and back. */
-        val trip: Long get() = (trips.maxOrNull() ?: 300).coerceAtMost(MAX_TRIP)
+        val trip: Long get() = (trips.maxOrNull() ?: if (wire?.far == true) 1_500 else 300).coerceAtMost(if (wire?.far == true) FAR_TRIP else MAX_TRIP)
     }
 
     private val seats = LinkedHashMap<String, Guest>()
@@ -149,6 +153,7 @@ class Host(
     fun lost(wire: Wire) {
         val seat = seats.values.firstOrNull { it.wire === wire } ?: return
         seat.wire = null
+        seat.wasFar = wire.far
         seat.lostAt = now()
         // Until the table is cleared, they can come back to see how it ended.
         if (rules == null || seat.place < 0) seats.remove(seat.key)
@@ -297,7 +302,7 @@ class Host(
         if (time - pingedAt >= PING_EVERY) {
             pingedAt = time
             for (seat in seats.values.toList()) seat.wire?.let { wire ->
-                if (time - seat.heardAt > QUIET) {
+                if (time - seat.heardAt > if (wire.far) FAR_QUIET else QUIET) {
                     wire.close()
                     lost(wire)
                 } else {
@@ -316,7 +321,7 @@ class Host(
                 plans.clear()
                 for (seat in auto) r.plan(seat.place)?.let { (delay, act) ->
                     // Someone who has only just dropped out gets a chance to come straight back.
-                    val wait = if (seat.bot) 0 else (seat.lostAt + GRACE - time).coerceAtLeast(0)
+                    val wait = if (seat.bot) 0 else (seat.lostAt + (if (seat.wasFar) FAR_GRACE else GRACE) - time).coerceAtLeast(0)
                     // Computers never run out of time.
                     val soon = if (limit > 0) minOf(delay, limit * 600L) else delay
                     plans[seat.key] = time + wait + (soon * haste).toLong() to act
@@ -365,6 +370,10 @@ class Host(
         private const val QUIET = 6_000L
         private const val MAX_TRIP = 1_500L
         private const val GRACE = 6_000L
+        /** The same, for somebody who's playing over the internet. */
+        private const val FAR_QUIET = 25_000L
+        private const val FAR_TRIP = 4_000L
+        private const val FAR_GRACE = 15_000L
 
         /** What the computers feel like doing when something happens to them, and when it happens to somebody else. */
         private val REACTIONS: Map<Fx, Pair<List<Emote>, List<Emote>>> = mapOf(

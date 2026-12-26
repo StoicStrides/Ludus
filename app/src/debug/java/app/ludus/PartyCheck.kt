@@ -63,7 +63,7 @@ class PartyCheck : Activity() {
         fun tick() { hosted?.tick(); main.postDelayed(::tick, 33) }
         tick()
         radio.host(42) { s -> app.ludus.core.Line(s, first = false, { main.post(it) }, {}, { l, m -> host.hear(l, m) }, { host.lost(it) }).start() }
-        val guest = LudusModel(application) { Phone() }
+        val guest = LudusModel(application, { Phone() }, Tor(application))
         val u = guest.updater
         guest.look()
         val began = System.currentTimeMillis()
@@ -89,9 +89,9 @@ class PartyCheck : Activity() {
         super.onCreate(savedInstanceState)
         android.os.StrictMode.setThreadPolicy(android.os.StrictMode.ThreadPolicy.LAX) // Only the pretend radio connects on this thread.
         intent.getStringExtra("update")?.let { return update(java.io.File(getExternalFilesDir(null), it)) }
-        val host = LudusModel(application) { Phone() }
-        val a = LudusModel(application) { Phone() }
-        val b = LudusModel(application) { Phone() }
+        val host = LudusModel(application, { Phone() }, Tor(application))
+        val a = LudusModel(application, { Phone() }, Tor(application))
+        val b = LudusModel(application, { Phone() }, Tor(application))
         fun view() = host.view!!
         host.set(Game.RIOT)
         view().seats.filter { it.bot }.forEach { host.remove(it.key) }

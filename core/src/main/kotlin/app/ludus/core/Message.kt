@@ -86,6 +86,18 @@ sealed interface Message {
      */
     data class Cheer(val from: String, val what: Emote, val n: Int) : Message
 
+    // Between friends who are far away, when there's no table between them yet. Newer versions can add to the end of these.
+    /** How somebody's getting on. [game] is what's on their table, or empty if they aren't at one, and [open] is whether a friend can sit down. */
+    data class Here(val name: String, val guise: Guise, val build: Int, val game: String = "", val people: Int = 0, val playing: Boolean = false, val open: Boolean = false) : Message
+    /** Come and play. The [id] is so that hearing it twice still only counts once. */
+    data class Invite(val id: Long, val game: String) : Message
+    /** From somebody with a code, who'd like to be friends. The [secret] is for the two of them from now on. */
+    class Ask(val secret: String, val name: String, val guise: Guise) : Message
+    /** The answer to that. If they both asked, it's up to this one which of the two secrets they keep. */
+    class Answer(val yes: Boolean, val secret: String = "") : Message
+    /** Something that only a newer version would understand. */
+    data object Strange : Message
+
     fun bytes(): ByteArray = ByteArrayOutputStream().also { DataOutputStream(it).put(this) }.toByteArray()
 
     companion object {
@@ -113,6 +125,11 @@ private fun DataOutputStream.put(m: Message) {
         is Message.Table -> { writeByte(5); put(m.view) }
         is Message.Ping -> { writeByte(6); writeLong(m.stamp) }
         is Message.No -> { writeByte(7); writeByte(m.why.ordinal) }
+        is Message.Here -> { writeByte(30); writeUTF(m.name); put(m.guise); writeInt(m.build); writeUTF(m.game); writeByte(m.people); writeBoolean(m.playing); writeBoolean(m.open) }
+        is Message.Invite -> { writeByte(31); writeLong(m.id); writeUTF(m.game) }
+        is Message.Ask -> { writeByte(32); writeUTF(m.secret); writeUTF(m.name); put(m.guise) }
+        is Message.Answer -> { writeByte(33); writeBoolean(m.yes); writeUTF(m.secret) }
+        is Message.Strange -> writeByte(99)
     }
 }
 
@@ -136,6 +153,11 @@ private fun DataInputStream.message(): Message = when (val type = readByte().toI
     10 -> Message.Cards(each { readUTF() }, each { readInt() })
     9 -> Message.Cheer(readUTF(), Emote(readUTF(), Sound.entries.getOrElse(readUnsignedByte()) { Sound.NONE }, Move.entries.getOrElse(readUnsignedByte()) { Move.FLOAT }), readUnsignedByte())
     7 -> Message.No(Refusal.entries[readByte().toInt()])
+    30 -> Message.Here(readUTF(), guise(), readInt(), readUTF(), readUnsignedByte(), readBoolean(), readBoolean())
+    31 -> Message.Invite(readLong(), readUTF())
+    32 -> Message.Ask(readUTF(), readUTF(), guise())
+    33 -> Message.Answer(readBoolean(), readUTF())
+    in 34..99 -> Message.Strange
     else -> throw IOException("unknown message $type")
 }
 

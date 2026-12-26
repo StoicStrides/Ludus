@@ -11,13 +11,23 @@ Each phone picks its own theme: Classic, Personality, Neon, Pub, Casino, Doodle,
 
 ## Private by design
 
-Ludus never asks for the internet permission, so Android itself keeps it offline. Phones connect over Bluetooth, encrypted, the way they do in Quid. Nothing is collected. `gradle/privacy.gradle.kts` stops the build if a library or a permission appears that isn't on its list.
+Tables nearby connect over Bluetooth, encrypted, the way they do in Quid. Nothing is collected, and there's no server.
+
+Ludus stays off the internet unless somebody goes online in Friends. Then it uses Tor, which runs inside Ludus, to reach their friends' phones directly. `gradle/privacy.gradle.kts` stops the build if a library or a permission appears that isn't on its list, or if any part of Ludus other than `Tor.kt` and `TorNode.kt` could open a connection. Those two only ever talk to Tor on the phone itself, and Tor is set to refuse everything but private addresses.
 
 The one permission that might look odd is `REQUEST_INSTALL_PACKAGES`. When two phones at a table have different versions, the older one can copy the newer one over the same encrypted Bluetooth. It has to be Ludus, newer, and signed with the same key, and then Android's own installer asks before anything happens. Nothing is ever looked up or downloaded from anywhere else.
 
 Your own Poor Taste cards go to the host's phone when you sit down, if that's switched on, and are only kept in its memory while the table's open.
 
 Every phone remembers which Poor Taste cards it has shown, as numbers that don't say what the cards were. The host hears them from everyone, and deals whatever nobody has seen first, then whatever was longest ago.
+
+## Far away
+
+There are no accounts. Each phone makes up a secret of its own, and its address on the Tor network is the public key that goes with it, so nobody else can answer there. A code is that address and a token that lets people ask to be friends, which its owner still has to say yes to. After that the two phones share a secret, and prove to each other that they know it on every call (`Knock.kt`).
+
+Friends who are online at the same time find each other by themselves (`Far.kt`). Nobody can be reached while their Ludus is closed, because there's nothing in the middle to wake it. A seat at a table is a connection like Bluetooth's, with more patience.
+
+What you call a friend is only kept on your own phone, and never sent. It shows in the menus and not in games.
 
 ## How it fits together
 
@@ -33,6 +43,11 @@ Every phone remembers which Poor Taste cards it has shown, as numbers that don't
 ## Build it yourself
 
     ./gradlew :core:test :app:assembleRelease
+
+GitHub runs the tests for every push. That includes a whole game with somebody far away, on Android, over the real Tor network. To try three phones over a Tor network of their own on this computer, install `tor` and Java 24 or newer, then:
+
+    python3 app/src/test/tor/network.py /tmp/tornet
+    LUDUS_TOR_NET=/tmp/tornet LUDUS_TEST_JAVA=/path/to/java ./gradlew :app:testDebugUnitTest
 
 To sign it with a key that stays the same, set `LUDUS_KEYSTORE`, `LUDUS_KEYSTORE_PASSWORD` and `LUDUS_BUILD`, which has to go up each time.
 

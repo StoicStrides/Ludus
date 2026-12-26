@@ -1,13 +1,21 @@
 package app.ludus
 
 import android.content.Context
+import app.ludus.core.Base32
 import app.ludus.core.Cheers
+import app.ludus.core.Code
 import app.ludus.core.Emote
+import app.ludus.core.Far
+import app.ludus.core.Friend
 import app.ludus.core.Game
 import app.ludus.core.Guise
+import app.ludus.core.Handshake
 import app.ludus.core.House
 import app.ludus.core.News
+import app.ludus.core.Onion
 import app.ludus.core.Words
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 /** What was chosen on this phone. */
@@ -39,7 +47,12 @@ data class Choices(
     val tray: List<Emote> = Cheers.USUAL,
     /** The ones that were made on this phone. */
     val made: List<Emote> = emptyList(),
+    /** Goes online as soon as Ludus opens, so that friends can send invitations. */
+    val stay: Boolean = false,
 )
+
+/** What makes this phone itself, as far as its friends are concerned. [seed] never leaves it. */
+class Me(val seed: String, val key: String, val token: String)
 
 /** Everything that Ludus keeps. It's all in the app's own private folder on this phone. */
 class Store(private val context: Context) {
@@ -65,7 +78,7 @@ class Store(private val context: Context) {
                 prefs.getStringSet("learned", null).orEmpty().let { saved -> Game.entries.filter { it.name in saved }.toSet() },
                 Guise(prefs.getInt("who", 0), prefs.getInt("colour", 0)).takeIf { it.valid } ?: Guise(), prefs.getBoolean("cheers", true), prefs.getBoolean("own", true),
                 prefs.getString("limits", null).orEmpty().split(',').mapNotNull { one -> val (name, n) = one.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null; Game.entries.firstOrNull { it.name == name }?.let { it to (n.toIntOrNull() ?: 0) } }.toMap(),
-                prefs.getBoolean("hints", true), emotes("tray") ?: usual.tray, emotes("made").orEmpty(),
+                prefs.getBoolean("hints", true), emotes("tray") ?: usual.tray, emotes("made").orEmpty(), prefs.getBoolean("stay", false),
             )
         }
         set(value) = prefs.edit()
@@ -75,7 +88,7 @@ class Store(private val context: Context) {
             .putStringSet("learned", value.learned.map { it.name }.toSet())
             .putInt("who", value.guise.who).putInt("colour", value.guise.colour).putBoolean("cheers", value.cheers).putBoolean("own", value.own)
             .putString("limits", value.limits.entries.joinToString(",") { "${it.key.name}=${it.value}" }).putBoolean("hints", value.hints)
-            .putString("tray", value.tray.joinToString("\n")).putString("made", value.made.joinToString("\n"))
+            .putString("tray", value.tray.joinToString("\n")).putString("made", value.made.joinToString("\n")).putBoolean("stay", value.stay)
             .apply()
 
     /** What's changed since this was last asked, up to version [build], which is this one. It's nothing at all if Ludus has only just arrived. */
@@ -97,6 +110,32 @@ class Store(private val context: Context) {
 
     private inline fun <reified T : Enum<T>> pick(key: String, usual: T): T =
         enumValues<T>().firstOrNull { it.name == prefs.getString(key, null) } ?: usual
+
+    /** Made up the first time that it's wanted. */
+    fun me(): Me {
+        if (prefs.getString("seed", null) == null) {
+            val seed = Handshake.random(32)
+            prefs.edit().putString("seed", Far.hex(seed)).putString("me", Base32.write(Onion.publicKey(seed))).putString("token", Base32.write(Handshake.random(Code.TOKEN))).apply()
+        }
+        return Me(prefs.getString("seed", null)!!, prefs.getString("me", null)!!, token)
+    }
+    var token: String
+        get() = prefs.getString("token", null).orEmpty()
+        set(value) = prefs.edit().putString("token", value).apply()
+
+    /** Everybody this phone knows. What they're really called is only ever kept here. */
+    var friends: List<Friend>
+        get() = runCatching {
+            val all = JSONArray(prefs.getString("friends", "[]"))
+            List(all.length()) { i -> all.getJSONObject(i).run {
+                Friend(getString("key"), getString("secret"), optString("name"), Guise(optInt("who"), optInt("colour")).takeIf { it.valid } ?: Guise(), optString("real"), optString("token").ifEmpty { null }, optBoolean("refused"))
+            } }
+        }.getOrDefault(emptyList())
+        set(value) {
+            val all = JSONArray()
+            for (f in value) all.put(JSONObject().put("key", f.key).put("secret", f.secret).put("name", f.name).put("who", f.guise.who).put("colour", f.guise.colour).put("real", f.real).put("token", f.token.orEmpty()).put("refused", f.refused))
+            prefs.edit().putString("friends", all.toString()).apply()
+        }
 
     /** The Poor Taste cards that were written on this phone, one on each line. */
     var ownCards: String
