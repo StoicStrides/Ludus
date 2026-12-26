@@ -119,13 +119,15 @@ class RealTorTest {
         fun play(guest: Guest, how: String) { val times = ArrayList<Long>()
         var since = 0L; var was = -1
         until("played for a while $how", 240, {
+            // They can finish before there's been enough to go by.
+            if (model.view!!.show!!.over) { since = 0; model.start() }
             val s = hers.last().show!!
             if (since > 0 && s.turn != was) { times += (System.nanoTime() - since) / 1_000_000; since = 0 }
             fun move(turn: Int, me: Int, play: Int?, asks: Boolean, button: Do?, act: (Act) -> Unit) { if (turn == me) act(if (play != null) Act(Do.PLAY, listOf(play), if (asks) 1 else -1) else Act(button ?: Do.DRAW)) }
             if (since == 0L && s.turn == s.me) { since = System.nanoTime(); was = s.turn; val c = s.playable.firstOrNull(); move(s.turn, s.me, c, c in s.asks, s.buttons.firstOrNull()?.act, guest::act) }
-            else if (since > 0 && System.nanoTime() - since > 6_000_000_000) since = 0
+            else if (since > 0 && System.nanoTime() - since > 6_000_000_000 || s.over) since = 0
             model.view!!.show?.let { m -> val c = m.playable.firstOrNull(); if (!m.over) move(m.turn, m.me, c, c in m.asks, m.buttons.firstOrNull()?.act, model::act) }
-        }) { times.size >= 12 || model.view!!.show?.over == true }
+        }) { times.size >= 12 }
         say("a card took ${times.sorted().let { "${it[it.size / 2]} ms there and back, or ${it.last()} at worst" }}, over ${times.size}, $how") }
         play(guest, "with one way there")
         assertTrue("she's still there", main { model.view!!.seats.all { it.here } })
