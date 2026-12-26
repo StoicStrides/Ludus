@@ -1,0 +1,9 @@
+# What each version changed, with the latest first. A release can't be built until its number is here.
+[8]
+Patch notes like these show up once after each update.
+[7]
+Runs smoother, and should no longer get slower the longer you play. It also uses your screen’s fastest rate.
+You can set a time limit for each turn. It’s under Pace when you set up a table.
+Suggested plays can be turned off, also under Pace.
+There are over 600 emotes to choose from in Settings, and you can make your own.
+Poor Taste remembers which cards every phone at the table has seen. New ones come first, then the ones you saw longest ago.

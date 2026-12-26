@@ -92,6 +92,7 @@ fun LudusApp(model: LudusModel) {
         if (dressing && scene != "game" && scene != "ended") YouSheet(model) { dressing = false }
         // On top of everything, because it can be opened in the middle of a game.
         if (emoting) { Table(); EmotesScreen(model) { emoting = false } }
+        if (scene == "home" && model.news.isNotEmpty()) NewsSheet(model.news, model::read)
         rules?.let { game -> RulesSheet(game, view?.house ?: model.choices.house, if (first) "Got it. Deal!" else "Got it") { ok -> rules = null; if (first && ok) model.start(); first = false } }
     }
 

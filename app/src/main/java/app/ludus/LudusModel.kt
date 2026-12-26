@@ -38,6 +38,11 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     // New every time Ludus starts, and only ever sent to the host. It's how a phone that drops out gets its place back.
     private val id = Handshake.random(8).joinToString("") { "%02x".format(it) }
 
+    /** What's new since the last version that was opened here, until they've read it. */
+    var news by mutableStateOf(store.news(updater.copy.build))
+        private set
+    fun read() { store.read(updater.copy.build); news = emptyList() }
+
     var choices by mutableStateOf(store.choices)
         private set
     var step by mutableStateOf(Step.HOME)

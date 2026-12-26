@@ -6,6 +6,7 @@ import app.ludus.core.Emote
 import app.ludus.core.Game
 import app.ludus.core.Guise
 import app.ludus.core.House
+import app.ludus.core.News
 import app.ludus.core.Words
 import java.io.File
 
@@ -45,6 +46,9 @@ class Store(private val context: Context) {
     private val prefs = context.getSharedPreferences("choices", Context.MODE_PRIVATE)
     private val own = File(context.filesDir, "own-cards.txt")
 
+    /** Ludus has never been opened on this phone before. */
+    private val new = prefs.all.isEmpty()
+
     init {
         // Everybody starts out as somebody, rather than all being the same red blob.
         if (!prefs.contains("who")) prefs.edit().putInt("who", kotlin.random.Random.nextInt(Guise.PEOPLE)).putInt("colour", kotlin.random.Random.nextInt(Guise.COLOURS.size)).apply()
@@ -73,6 +77,18 @@ class Store(private val context: Context) {
             .putString("limits", value.limits.entries.joinToString(",") { "${it.key.name}=${it.value}" }).putBoolean("hints", value.hints)
             .putString("tray", value.tray.joinToString("\n")).putString("made", value.made.joinToString("\n"))
             .apply()
+
+    /** What's changed since this was last asked, up to version [build], which is this one. It's nothing at all if Ludus has only just arrived. */
+    fun news(build: Int): List<News> {
+        // Versions up to 7 didn't keep a note of this, but 7 was the first to save anything about hints.
+        val read = when { new -> build; prefs.contains("read") -> prefs.getInt("read", build); prefs.contains("hints") -> 7; else -> 6 }
+        val news = runCatching { context.assets.open("news.txt").bufferedReader().useLines { News.since(News.read(it), read, build) } }.getOrDefault(emptyList())
+        if (news.isEmpty()) read(build)
+        return news
+    }
+
+    /** They've been told. */
+    fun read(build: Int) = prefs.edit().putInt("read", build).apply()
 
     private fun emotes(key: String) = prefs.getString(key, null)?.lines()?.filter { it.isNotEmpty() }?.mapNotNull(Emote::of)
 

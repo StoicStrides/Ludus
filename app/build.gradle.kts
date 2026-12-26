@@ -67,6 +67,15 @@ dependencies {
 
 apply(from = rootProject.file("gradle/privacy.gradle.kts"))
 
+// Everybody's told what's new after an update, so a release has to say something.
+val checkNews = tasks.register("checkNews") {
+    val news = file("src/main/assets/news.txt")
+    val build = android.defaultConfig.versionCode
+    inputs.file(news); inputs.property("build", build)
+    doLast { check(news.readLines().any { it.trim() == "[$build]" }) { "news.txt doesn't say what's new in version $build" } }
+}
+tasks.configureEach { if (name == "assembleRelease") dependsOn(checkNews) }
+
 // What Desk needs to run on a computer. See "Look at it" in README.md.
 tasks.register("deskPath") {
     val jars = configurations.named("debugRuntimeClasspath").map { c -> c.incoming.artifactView { attributes { attribute(Attribute.of("artifactType", String::class.java), "android-classes-jar") } }.files }

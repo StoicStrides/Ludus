@@ -36,6 +36,8 @@ Every phone remembers which Poor Taste cards it has shown, as numbers that don't
 
 To sign it with a key that stays the same, set `LUDUS_KEYSTORE`, `LUDUS_KEYSTORE_PASSWORD` and `LUDUS_BUILD`, which has to go up each time.
 
+Before a release, add its number and what's changed to `app/src/main/assets/news.txt`, or it won't build. Everybody sees that once, the first time they open Ludus after updating.
+
 ## Look at it
 
 `Desk` in the debug build draws whole games on a computer, using the engine behind Android Studio's previews. It needs `layoutlib`, `layoutlib-runtime` and `layoutlib-api` from Google's Maven repository, and `./gradlew :app:deskPath` prints the rest of its classpath. It can also play every game by touch (`touch`).

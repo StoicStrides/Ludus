@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.sp
 import app.ludus.core.Face
 import app.ludus.core.Game
 import app.ludus.core.House
+import app.ludus.core.News
 import app.ludus.core.Refusal
 import app.ludus.core.Riot
 import app.ludus.core.Suit
@@ -417,6 +418,25 @@ fun CardsScreen(model: LudusModel, onBack: () -> Unit) {
             Say("${count(words.prompts.size, "prompt")}, ${count(words.answers.size, "answer")}", color = ink, bold = true)
         }
         Say(if (model.choices.own) "They’re mixed in at every table you play at. If someone else is hosting, their phone gets a copy for as long as the table’s open." else "“Mix in my cards” is off in Settings, so nobody will see these.", size = 15.sp)
+    }
+}
+
+/** What's changed since they last opened Ludus. It only goes away when they say so, so nobody loses it to a stray tap. */
+@Composable
+fun NewsSheet(news: List<News>, onDone: () -> Unit) {
+    val ink = LocalStyle.current.onPanel.c()
+    androidx.activity.compose.BackHandler(onBack = onDone)
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).clickable(remember { MutableInteractionSource() }, null) {}.safeDrawingPadding().padding(16.dp), Alignment.Center) {
+        Panel(Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
+            Title("What’s new", 28.sp, Modifier.semantics { heading() }, ink)
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+                for (one in news) {
+                    Say("Version 0.2.${one.build}", Modifier.semantics { heading() }, color = ink, bold = true)
+                    for (line in one.lines) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Say("•", color = ink); Say(line, Modifier.weight(1f), color = ink) }
+                }
+            }
+            Push("Dismiss", Modifier.fillMaxWidth(), onClick = onDone)
+        }
     }
 }
 
