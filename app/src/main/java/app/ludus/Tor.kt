@@ -99,7 +99,10 @@ class Tor(private val app: Context) : TorNode() {
     }
 
     companion object {
-        /** Private addresses only, no other doors, and no connection before Ludus asks for one. */
+        /**
+         * Private addresses only, no other doors, and no connection before Ludus asks for one. Usually, everything leaves a
+         * phone by the same first relay. With three, one of them struggling doesn't slow down every strand of a [app.ludus.core.Rope].
+         */
         fun settings(port: Int) = """
             SocksPort 127.0.0.1:$port OnionTrafficOnly
             HTTPTunnelPort 0
@@ -107,6 +110,7 @@ class Tor(private val app: Context) : TorNode() {
             DisableNetwork 1
             AvoidDiskWrites 1
             ReducedConnectionPadding 1
+            NumEntryGuards 3
             DormantCanceledByStartup 1
         """.trimIndent() + "\n"
     }

@@ -102,6 +102,7 @@ ClientOnly 1
 DisableNetwork 1
 AvoidDiskWrites 1
 ReducedConnectionPadding 1
+NumEntryGuards 3
 DormantCanceledByStartup 1
 """)
 
