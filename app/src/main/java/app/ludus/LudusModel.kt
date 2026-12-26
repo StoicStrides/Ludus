@@ -54,6 +54,9 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
     /** Why it ended, or null if the connection was lost for good. */
     var refusal by mutableStateOf<Refusal?>(null)
         private set
+    /** The other phone hung up after saying that its version was different, so neither can update the other. */
+    var hungUp by mutableStateOf(false)
+        private set
     var joining by mutableStateOf<Found?>(null)
         private set
     /** Whether other phones can find this table. */
@@ -211,7 +214,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
             streams, first = true, ::post,
             onOpen = { if (line === it && guest === g) g.open(it) else it.close() },
             onMessage = { l, m -> g.hear(l, m) },
-            onClosed = { g.lost(it); updater.lost(it); if (line === it && guest === g) dropped() },
+            onClosed = { g.lost(it); updater.lost(it); if (guest === g && step == Step.ENDED) hungUp = true; if (line === it && guest === g) dropped() },
         ).also { mine ->
             mine.start()
             // It should be over in a second or two. If it isn't, start again.
@@ -308,6 +311,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio) : Androi
         joining = null
         problem = null
         refusal = null
+        hungUp = false
         step = Step.HOME
     }
 

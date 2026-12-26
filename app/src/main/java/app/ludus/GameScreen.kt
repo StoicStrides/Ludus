@@ -161,6 +161,7 @@ fun GameScreen(model: LudusModel, onRules: (Game) -> Unit, onLeave: () -> Unit) 
             val watching = !show.over && (show.me < 0 || show.mine?.mark == Mark.OUT)
             // It's in the way of your cards, so it goes as soon as you need them.
             LaunchedEffect(show.turn == show.me, show.over) { if (show.turn == show.me && show.me >= 0 || show.over) tray = false }
+            LaunchedEffect(show.round) { if (show.game == Game.SPOONS && show.round % 2 == 1) tray = false }
             if (!show.over) {
                 Hud(stage, show, view)
                 if (!watching) with(density) {

@@ -106,7 +106,7 @@ private fun Fan(game: Game, away: () -> Float, modifier: Modifier) {
     if (!stillness) LaunchedEffect(Unit) { while (true) withInfiniteAnimationFrameNanos { time = it / 1e9f } }
     val paint = remember { Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG) }
     Canvas(modifier) {
-        val cw = wide.toPx(); val ch = cw * CardArt.TALL
+        val cw = minOf(wide.toPx(), size.height * 0.47f); val ch = cw * CardArt.TALL
         val off = away()
         drawIntoCanvas { canvas ->
             val c = canvas.nativeCanvas
@@ -159,7 +159,10 @@ fun HomeScreen(model: LudusModel, onSettings: () -> Unit, onRules: (Game) -> Uni
                 Word("Settings", onClick = onSettings)
             }
         }
-        if (model.updater.state == Updater.State.READY) Column(Modifier.padding(horizontal = 22.dp)) { UpdatePanel(model) }
+        if (model.updater.state == Updater.State.READY) {
+            val context = LocalContext.current
+            Push("Install the new Ludus", Modifier.padding(horizontal = 22.dp).fillMaxWidth(), size = 17.sp, tall = 48.dp) { model.updater.install(context) }
+        }
         HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), beyondViewportPageCount = 1) { page ->
             val game = Game.entries[page]
             Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
@@ -321,7 +324,7 @@ fun LookingScreen(model: LudusModel, onYou: () -> Unit) {
 fun EndedScreen(model: LudusModel) = Page("Table closed", "Home", model::leave) {
     Say(when (model.refusal) {
         Refusal.FULL -> "That table’s full. Eight is the most that can play."
-        Refusal.DIFFERENT_VERSION -> if (model.updater.state == Updater.State.NONE) "This phone has a different Ludus from the one at that table. If this is the newer one, stay on this screen and tell whoever’s hosting to press “Get it”." else "This phone needs a newer Ludus before it can play at that table."
+        Refusal.DIFFERENT_VERSION -> if (model.hungUp && model.updater.state == Updater.State.NONE) "This phone has a different Ludus from the one at that table, and that one’s too old to be updated from here. It needs the new one installed by hand." else if (model.updater.state == Updater.State.NONE) "This phone has a different Ludus from the one at that table. If this is the newer one, stay on this screen and tell whoever’s hosting to press “Get it”." else "This phone needs a newer Ludus before it can play at that table."
         Refusal.REMOVED -> "You’ve been taken off that table."
         Refusal.CLOSED -> "The host has closed the table."
         null -> "The connection to the host was lost, and it didn’t come back."
