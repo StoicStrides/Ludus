@@ -293,7 +293,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
         gavel = 0f
         after(0.34f) { Feel.gavel(); fx.shake(9f); fx.wave(w / 2, h * 0.53f, GOLD[0], 260f, 0.5f, 12f) }
         after(0.62f) { fx.shake(13f); fx.wave(w / 2, h * 0.53f, GOLD[1], 380f, 0.6f, 16f); fx.burst(Bit.SPARK, 40, w / 2, h * 0.53f, GOLD, 520f, 0.8f, 3f, 60f, 500f) }
-        fx.banner("You’re the judge!", GOLD[0], h * 0.31f, under = "Order! Order!", hold = 1.9f)
+        fx.banner("You’re the judge!", if (style.pale) style.good else GOLD[0], h * 0.31f, under = "Order! Order!", hold = 1.9f)
     }
 
     private fun canSee(c: Card) = c.face != Face.Back
