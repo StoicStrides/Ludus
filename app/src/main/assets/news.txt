@@ -1,6 +1,6 @@
 # What each version changed, with the latest first. A release can't be built until its number is here.
 [10]
-Playing with friends far away is quicker, and a bad connection is less likely to interrupt a game. Both phones need this version.
+Playing with friends far away is usually quicker, and a bad connection is less likely to interrupt it, once you both have this version.
 [9]
 Play with friends who aren’t in the same place. Tap Friends on the home screen, then send them your code.
 Invite friends to your table, even in the middle of a game, or join theirs.
