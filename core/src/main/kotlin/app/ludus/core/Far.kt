@@ -25,7 +25,8 @@ class Far(
     private val events: Events,
     /** How long to leave it before calling everybody who's missing again, and how long that can grow to. */
     private val waitMs: LongRange = 12_000L..150_000L,
-    private val dialSeconds: Long = 40,
+    /** How long to wait for an answer. Tor either gets through quickly or hangs, and then a new call beats waiting, unless it's just slow here. */
+    private val dialSeconds: LongRange = 14L..45L,
 ) {
     interface Events {
         /** Something that a screen might be showing isn't the same any more. */
@@ -342,6 +343,12 @@ class Far(
     private var wait = waitMs.first
     private var dialling = 0
     private var failed = false
+    private var patience = dialSeconds.first
+    /** Whether that call got through, and when it was made, which says how long to give the next one. */
+    private fun learn(through: Boolean, since: Long) {
+        if (through) patience = dialSeconds.first
+        else if (System.nanoTime() - since > patience * 900_000_000) patience = (patience + 12).coerceAtMost(dialSeconds.last)
+    }
     /** Goes up each time, so that a round that was planned before something changed doesn't happen as well. */
     private var plan = 0
     private var rounds = 0
@@ -373,20 +380,21 @@ class Far(
         val again = failed
         failed = false
         dialling = who.size
+        val seconds = patience; val since = System.nanoTime()
         worker.execute {
             // Tor remembers who couldn't be found, and wouldn't look for them again for a while.
             if (again) runCatching { node.forget() }
-            for (f in who) callers.execute { val s = runCatching { reach(f) }; main { reached(f, s.getOrNull(), now) } }
+            for (f in who) callers.execute { val s = runCatching { reach(f, seconds) }; main { if (s.isSuccess || dialling == 1) learn(s.isSuccess, since); reached(f, s.getOrNull(), now) } }
         }
     }
 
-    private fun reach(f: Friend): Pair<Streams, Knock.Reply> {
+    private fun reach(f: Friend, seconds: Long): Pair<Streams, Knock.Reply> {
         val t = f.token
-        return if (t == null) call(f.key, Knock.Kind.LINK, unhex(f.secret), 0) else call(f.key, Knock.Kind.ASK, Base32.read(t, Code.TOKEN)!!, 0)
+        return if (t == null) call(f.key, Knock.Kind.LINK, unhex(f.secret), 0, seconds) else call(f.key, Knock.Kind.ASK, Base32.read(t, Code.TOKEN)!!, 0, seconds)
     }
 
-    private fun call(key: String, kind: Knock.Kind, secret: ByteArray, lane: Int, rope: ByteArray = ByteArray(16)): Pair<Streams, Knock.Reply> {
-        val s = node.dial(Onion.address(Base32.read(key, 32)!!), dialSeconds, lane)
+    private fun call(key: String, kind: Knock.Kind, secret: ByteArray, lane: Int, seconds: Long, rope: ByteArray = ByteArray(16)): Pair<Streams, Knock.Reply> {
+        val s = node.dial(Onion.address(Base32.read(key, 32)!!), seconds, lane)
         val tooLong = Pipe.timer.schedule({ hangUp(s) }, 45, TimeUnit.SECONDS)
         try {
             return s to Knock.call(s, kind, me, key, secret, rope)
@@ -435,12 +443,14 @@ class Far(
         val f = friend(key)?.takeIf { !it.waiting } ?: return onDone(null, Knock.Reply.STRANGER)
         val now = turn
         val lane = ++lanes
+        val seconds = patience; val since = System.nanoTime()
         visits++
         thread(name = "ludus-far-visit", isDaemon = true) {
             // A way of its own each time, in case the last one was a bad one.
-            val got = runCatching { if (rope == null) call(f.key, Knock.Kind.TABLE, unhex(f.secret), lane) else call(f.key, Knock.Kind.STRAND, unhex(f.secret), lane, rope) }.getOrNull()
+            val got = runCatching { if (rope == null) call(f.key, Knock.Kind.TABLE, unhex(f.secret), lane, seconds) else call(f.key, Knock.Kind.STRAND, unhex(f.secret), lane, seconds, rope) }.getOrNull()
             main {
                 visits--
+                if (got != null || visits == 0) learn(got != null, since)
                 if (got != null && got.second != Knock.Reply.WELCOME) hangUp(got.first)
                 if (got != null && now != turn) hangUp(got.first)
                 // Unless others are still on their way, which it would trip up.

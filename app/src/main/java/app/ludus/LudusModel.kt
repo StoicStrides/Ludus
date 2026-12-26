@@ -372,7 +372,7 @@ class LudusModel(app: Application, radio: ((String?) -> Unit) -> Radio, node: No
     private fun farDropped(f: Friend) {
         val g = guest
         fun again(ms: Long) { main.postDelayed({ if (guest === g && line == null && towards != null) call() }, ms) }
-        if (step == Step.JOINING) return if (tries++ < 4) again(1_500) else cantVisit("Couldn’t get through to ${f.name}. Check that they’ve still got Ludus open, and try again.")
+        if (step == Step.JOINING) return if (tries++ < 6) again(500) else cantVisit("Couldn’t get through to ${f.name}. Check that they’ve still got Ludus open, and try again.")
         if (step != Step.IN && step != Step.LOST) return
         if (step == Step.IN) lostAt = SystemClock.elapsedRealtime()
         step = Step.LOST

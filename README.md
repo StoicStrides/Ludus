@@ -25,7 +25,7 @@ Every phone remembers which Poor Taste cards it has shown, as numbers that don't
 
 There are no accounts. Each phone makes up a secret of its own, and its address on the Tor network is the public key that goes with it, so nobody else can answer there. A code is that address and a token that lets people ask to be friends, which its owner still has to say yes to. After that the two phones share a secret, and prove to each other that they know it on every call (`Knock.kt`).
 
-Friends who are online at the same time find each other by themselves (`Far.kt`). Nobody can be reached while their Ludus is closed, because there's nothing in the middle to wake it. A seat at a table is several connections at once, each by a different way through Tor (`Rope.kt`). Everything goes over the two quickest, whichever copy arrives first counts, and slow ones are swapped for new ones. Over the real network that takes a card about half as long as one way there does, and one that breaks isn't noticed.
+Friends who are online at the same time find each other by themselves (`Far.kt`). Nobody can be reached while their Ludus is closed, because there's nothing in the middle to wake it. A seat at a table is several connections at once, each by a different way through Tor (`Rope.kt`). Everything goes over the two quickest, whichever copy arrives first counts, and slow ones are swapped for new ones. Over the real network that was quicker in most runs of `RoutesTest`, typically 0.3 to 0.5 seconds there and back, and one that stalls or breaks isn't noticed.
 
 What you call a friend is only kept on your own phone, and never sent. It shows in the menus and not in games.
 

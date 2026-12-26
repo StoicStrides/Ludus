@@ -85,7 +85,7 @@ class FarTest {
         val invites = ArrayList<Pair<String, String>>()
         val guests = ArrayList<Triple<Friend, Streams, String?>>()
         var far = make()
-        fun make(): Far = Far(seed, key, Base32.write(Random(name.hashCode()).nextBytes(Code.TOKEN)), kept, node, main, this, 60L..400L, 5).also { it.say(Message.Here(name, Guise(name.length % 16, 3), 9)) }
+        fun make(): Far = Far(seed, key, Base32.write(Random(name.hashCode()).nextBytes(Code.TOKEN)), kept, node, main, this, 60L..400L, 5L..5L).also { it.say(Message.Here(name, Guise(name.length % 16, 3), 9)) }
         init { everyone += this }
         override fun onChange() = Unit
         override fun onKeep() { kept = far.friends }

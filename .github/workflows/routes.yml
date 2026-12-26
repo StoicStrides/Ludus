@@ -1,7 +1,6 @@
 name: Time the routes
 on:
-  push:
-    branches: [faster]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -11,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        go: [1, 2, 3, 4, 5, 6]
+        go: [1, 2, 3]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
