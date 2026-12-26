@@ -39,6 +39,9 @@ class Rope(
     /** How long the quickest one takes, there and back. */
     val quickest: Int get() = lanes.filter { it.up && it.rtt >= 0 }.minOfOrNull { it.rtt.toInt() } ?: -1
 
+    /** How long each strand takes, there and back, for the tests. */
+    val times: List<Int> get() = lanes.filter { it.up }.map { it.rtt.toInt() }.sorted()
+
     private class Sent(val queue: Int, val seq: Int, val bytes: ByteArray) { var at = 0L; var again = 0 }
 
     /** Things that have to arrive in the order that they were sent. */
