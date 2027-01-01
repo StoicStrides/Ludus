@@ -69,13 +69,40 @@ import kotlinx.coroutines.delay
 private const val MOST = 150
 private const val MOST_MADE = 60
 
-/** What each sound is called. */
+/** What each sound is called, and which others it goes with. */
 private val SOUNDS = mapOf(
-    Sound.NONE to "Silent", Sound.HAHA to "Laugh", Sound.FART to "Fart", Sound.BURP to "Burp", Sound.HORN to "Air horn", Sound.WOMP to "Womp womp", Sound.BADUM to "Ba-dum tss", Sound.DOOM to "Dun dun dun",
-    Sound.TADA to "Ta-da", Sound.CRICKETS to "Crickets", Sound.SCREAM to "Scream", Sound.SOB to "Sob", Sound.OOH to "Ooh", Sound.SHOUT to "Shout", Sound.CLAP to "Clap", Sound.BOOM to "Bang",
-    Sound.GAVEL to "Gavel", Sound.SIREN to "Siren", Sound.BUZZER to "Buzzer", Sound.TILL to "Ker-ching", Sound.DING to "Ding", Sound.POP to "Pop", Sound.GLUG to "Glug", Sound.BOING to "Boing",
-    Sound.HONK to "Honk", Sound.SPLAT to "Splat", Sound.SPLASH to "Splash", Sound.WHOOSH to "Whoosh", Sound.KISS to "Kiss", Sound.SNORE to "Snore", Sound.NOPE to "Nope", Sound.BONE to "Bones",
-    Sound.SPOON to "Clang", Sound.TICK to "Tick", Sound.CLUCK to "Cluck", Sound.BARK to "Woof", Sound.MEOW to "Meow", Sound.MOO to "Moo",
+    "Rude" to mapOf(
+        Sound.FART to "Fart", Sound.BURP to "Burp", Sound.RASPBERRY to "Raspberry", Sound.PHWOAR to "Wolf whistle", Sound.SPLAT to "Splat", Sound.SLURP to "Slurp", Sound.SNORE to "Snore",
+        Sound.GLUG to "Glug",
+    ),
+    "People" to mapOf(
+        Sound.HAHA to "Laugh", Sound.GIGGLE to "Giggle", Sound.MWAHAHA to "Evil laugh", Sound.OOH to "Ooh", Sound.GASP to "Gasp", Sound.SCREAM to "Scream", Sound.SOB to "Sob",
+        Sound.SHOUT to "Shout", Sound.KISS to "Kiss", Sound.CLAP to "Clap", Sound.BOO to "Boo", Sound.CROWD to "Crowd cheering", Sound.SNEEZE to "Achoo", Sound.COUGH to "Cough",
+    ),
+    "Jokes" to mapOf(
+        Sound.BADUM to "Ba-dum tss", Sound.WOMP to "Womp womp", Sound.CRICKETS to "Crickets", Sound.DOOM to "Dun dun dun", Sound.DRUMS to "Drum roll", Sound.SCRATCH to "Record scratch",
+        Sound.HONK to "Honk", Sound.BOING to "Boing", Sound.SLIDE to "Slide whistle", Sound.NOPE to "Nope",
+    ),
+    "Music" to mapOf(
+        Sound.TADA to "Ta-da", Sound.HORN to "Air horn", Sound.KAZOO to "Kazoo", Sound.VUVUZELA to "Vuvuzela", Sound.GUITAR to "Power chord", Sound.GONG to "Gong",
+        Sound.BELL to "Church bell", Sound.JINGLE to "Sleigh bells", Sound.MAGIC to "Sparkle",
+    ),
+    "Animals" to mapOf(
+        Sound.CLUCK to "Cluck", Sound.QUACK to "Quack", Sound.BARK to "Woof", Sound.MEOW to "Meow", Sound.MOO to "Moo", Sound.OINK to "Oink", Sound.BAA to "Baa", Sound.NEIGH to "Neigh",
+        Sound.RIBBIT to "Ribbit", Sound.CHIRP to "Tweet", Sound.SQUEAK to "Squeak", Sound.BUZZ to "Bzzz", Sound.HISS to "Hiss", Sound.ROAR to "Roar", Sound.HOWL to "Howl",
+    ),
+    "Bangs and crashes" to mapOf(
+        Sound.BOOM to "Bang", Sound.THUNDER to "Thunder", Sound.SMASH to "Smash", Sound.SLAP to "Slap", Sound.PUNCH to "Punch", Sound.CRUNCH to "Crunch", Sound.SPLASH to "Splash",
+        Sound.WHOOSH to "Whoosh", Sound.POP to "Pop", Sound.BONE to "Bones", Sound.SPOON to "Clang",
+    ),
+    "Arcade" to mapOf(
+        Sound.COIN to "Coin", Sound.LEVEL to "Level up", Sound.GAMEOVER to "Game over", Sound.LASER to "Pew pew", Sound.ROBOT to "Beep boop", Sound.UFO to "Flying saucer",
+        Sound.BUZZER to "Buzzer", Sound.GHOST to "Woooo",
+    ),
+    "Out and about" to mapOf(
+        Sound.SIREN to "Siren", Sound.VROOM to "Vroom", Sound.TRAIN to "Choo choo", Sound.WHISTLE to "Ref’s whistle", Sound.PHONE to "Phone", Sound.DOORBELL to "Ding dong",
+        Sound.KNOCK to "Knock knock", Sound.GAVEL to "Gavel", Sound.TILL to "Ker-ching", Sound.DING to "Ding", Sound.CAMERA to "Camera", Sound.TICK to "Tick", Sound.HEART to "Heartbeat",
+    ),
 )
 private val MOVES = mapOf(Move.FLOAT to "Float", Move.SPIN to "Spin", Move.BOUNCE to "Bounce", Move.BURST to "Burst", Move.RAIN to "Rain", Move.SLAM to "Slam")
 
@@ -258,7 +285,11 @@ private fun Maker(was: Emote, onDone: () -> Unit, onSave: (Emote?) -> Unit) {
                 Title("How it moves", 17.sp, color = ink)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for ((value, name) in MOVES) Chip(name, move == value) { move = value; go() } }
                 Title("What it sounds like", 17.sp, color = ink)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for ((value, name) in SOUNDS) Chip(name, sound == value) { sound = value; Feel.sample(value) } }
+                Chip("Silent", sound == Sound.NONE) { sound = Sound.NONE }
+                for ((group, sounds) in SOUNDS) {
+                    Say(group, size = 15.sp, color = ink)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for ((value, name) in sounds) Chip(name, sound == value) { sound = value; Feel.sample(value) } }
+                }
             }
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                 if (was.what.isNotEmpty()) Push("Delete", Modifier.weight(1f), Kind.QUIET, 18.sp) { onSave(null) } else Push("Cancel", Modifier.weight(1f), Kind.QUIET, 18.sp, onClick = onDone)

@@ -172,7 +172,12 @@ object Feel {
 
     // --- Sounds, made here rather than kept as files ---
 
-    enum class Noise { RIFFLE, SWISH, CARD, SHUFFLE, NOPE, TURN, FIRE, UP, DOWN, ZAP, SHOUT, ROLL, GUILTY, DING, BOOM, SPLASH, SPLAT, SLAM, WIN, LOSE, GAVEL, HAHA, BONE, HONK, BOING, SOB, WHOOSH, CLAP, CLUCK, FART, HORN, WOMP, SNORE, KISS, SPOON, BADUM, CRICKETS, DOOM, SIREN, BARK, MEOW, MOO, BURP, POP, TILL, TADA, SCREAM, GLUG, OOH, BUZZER, TICK }
+    enum class Noise { RIFFLE, SWISH, CARD, SHUFFLE, NOPE, TURN, FIRE, UP, DOWN, ZAP, SHOUT, ROLL, GUILTY, DING, BOOM, SPLASH, SPLAT, SLAM, WIN, LOSE, GAVEL, HAHA, BONE, HONK, BOING, SOB, WHOOSH, CLAP, CLUCK, FART, HORN, WOMP, SNORE, KISS, SPOON, BADUM, CRICKETS, DOOM, SIREN, BARK, MEOW, MOO, BURP, POP, TILL, TADA, SCREAM, GLUG, OOH, BUZZER, TICK,
+        QUACK, OINK, NEIGH, BAA, RIBBIT, CHIRP, ROAR, HOWL, HISS, BUZZ, SQUEAK, MWAHAHA, GIGGLE,
+        GASP, SNEEZE, COUGH, RASPBERRY, SLURP, CRUNCH, SLAP, PUNCH, GHOST, ROBOT, LASER, COIN, LEVEL,
+        GAMEOVER, DRUMS, GONG, BELL, JINGLE, WHISTLE, PHWOAR, SLIDE, KAZOO, VUVUZELA, GUITAR, THUNDER, SMASH,
+        HEART, SCRATCH, PHONE, DOORBELL, KNOCK, VROOM, TRAIN, UFO, MAGIC, BOO, CROWD, CAMERA,
+    }
 
     private const val RATE = 32_000
     private val waves = HashMap<Noise, ShortArray>()
@@ -381,6 +386,57 @@ object Feel {
             Noise.OOH -> mix(620) { voice(0, 190, 290f, 430f, 0.55f, 480f); voice(180, 420, 430f, 270f, 0.6f, 560f, 0.015f) }
             Noise.BUZZER -> mix(640) { for (f in listOf(117f, 124f, 233f)) note(0, 610, f, f, 0.32f, 0.4f, 2f) }
             Noise.TICK -> mix(60) { note(0, 50, 1_850f, 1_500f, 0.7f, 10f); hiss(0, 14, 2_000f, 9_000f, 0.8f, 8f) }
+            Noise.QUACK -> mix(430) { for (k in 0..1) voice(k * 200, 165, 330f, 235f, 0.7f, 1_450f) }
+            Noise.OINK -> mix(520) { for (k in 0..1) { rasp(k * 230, 130, 95f, 120f, 0.7f, 1_100f); voice(k * 230 + 70, 120, 240f, 400f, 0.5f, 800f) } }
+            Noise.NEIGH -> mix(1_050) { voice(0, 1_020, 980f, 430f, 0.7f, 1_500f, 0.16f); hiss(700, 320, 300f, 1_600f, 0.5f, 3f, 0.05f, grain = 0.4f) }
+            Noise.BAA -> mix(760) { voice(0, 740, 390f, 330f, 0.7f, 1_150f, 0.07f) }
+            Noise.RIBBIT -> mix(560) { rasp(0, 170, 130f, 175f, 0.9f, 1_200f); rasp(230, 290, 150f, 290f, 0.95f, 1_500f) }
+            Noise.CHIRP -> mix(620) { for ((at, f) in listOf(0 to 2_500f, 130 to 3_100f, 300 to 2_700f, 390 to 2_700f, 480 to 3_300f)) note(at, 80, f, f * 1.28f, 0.4f, 3f) }
+            Noise.ROAR -> mix(1_250) { rasp(0, 1_220, 70f, 46f, 1f, 950f); voice(0, 1_200, 150f, 82f, 0.6f, 620f, 0.09f); hiss(50, 1_050, 200f, 1_500f, 0.6f, 2f, 0.1f) }
+            Noise.HOWL -> mix(1_500) { voice(0, 420, 300f, 610f, 0.5f, 620f); voice(400, 1_080, 610f, 360f, 0.55f, 700f, 0.012f) }
+            Noise.HISS -> mix(800) { hiss(0, 780, 3_200f, 9_500f, 1.1f, 1.4f, 0.07f) }
+            Noise.BUZZ -> mix(850) { voice(0, 430, 215f, 265f, 0.55f, 2_300f, 0.05f); voice(410, 430, 265f, 190f, 0.55f, 2_300f, 0.05f) }
+            Noise.SQUEAK -> mix(330) { voice(0, 130, 1_150f, 1_900f, 0.5f, 2_800f); voice(150, 160, 1_750f, 1_050f, 0.5f, 2_600f) }
+            Noise.MWAHAHA -> mix(1_450) { voice(0, 290, 125f, 175f, 0.7f, 560f); for (k in 0..4) { voice(300 + k * 215, 165, 205f - k * 17, 145f - k * 11, 0.75f, 760f); hiss(300 + k * 215, 60, 700f, 2_400f, 0.22f, 5f) } }
+            Noise.GIGGLE -> mix(640) { repeat(7) { k -> voice(k * 84, 58, 690f + k % 2 * 90 - k * 18, 590f - k * 15, 0.45f, 1_700f); hiss(k * 84, 26, 2_000f, 6_000f, 0.2f, 5f) } }
+            Noise.GASP -> mix(620) { hiss(0, 400, 700f, 1_500f, 1.2f, 0.6f, 0.16f, toHigh = 5_200f); voice(40, 330, 300f, 640f, 0.16f, 1_200f) }
+            Noise.SNEEZE -> mix(900) { voice(0, 330, 290f, 430f, 0.4f, 900f); hiss(0, 320, 900f, 2_600f, 0.5f, 0.5f, 0.15f); hiss(430, 380, 1_100f, 8_500f, 1.7f, 5f, 0.002f, toHigh = 2_600f); voice(430, 260, 520f, 250f, 0.6f, 1_250f) }
+            Noise.COUGH -> mix(560) { for (k in 0..1) { hiss(k * 260, 190, 350f, 2_800f, 1.6f, 6f); voice(k * 260, 150, 260f, 170f, 0.55f, 850f, 0.1f) } }
+            Noise.RASPBERRY -> mix(760) { rasp(0, 740, 210f, 125f, 0.9f, 2_300f); hiss(0, 720, 1_500f, 5_500f, 0.3f, 1.5f, 0.02f) }
+            Noise.SLURP -> mix(740) { hiss(0, 620, 600f, 1_500f, 1.3f, 0.5f, 0.08f, grain = 0.55f, toHigh = 5_500f); note(560, 130, 420f, 1_500f, 0.4f, 4f) }
+            Noise.CRUNCH -> mix(620) { for (k in 0..2) hiss(k * 190, 130, 500f, 5_500f, 1.7f, 5f, 0.001f, grain = 0.75f) }
+            Noise.SLAP -> mix(300) { hiss(0, 90, 600f, 7_500f, 2f, 9f, 0.0004f); note(0, 70, 320f, 120f, 0.7f, 8f); hiss(60, 220, 500f, 2_200f, 0.35f, 5f) }
+            Noise.PUNCH -> mix(380) { hiss(0, 120, 300f, 900f, 0.8f, 0.5f, 0.06f, toHigh = 2_800f); note(120, 210, 170f, 48f, 1.1f, 6f); hiss(120, 70, 250f, 3_600f, 1.7f, 8f) }
+            Noise.GHOST -> mix(1_500) { voice(0, 720, 290f, 500f, 0.35f, 520f, 0.03f); voice(700, 780, 500f, 250f, 0.35f, 520f, 0.03f); note(0, 1_450, 590f, 510f, 0.16f, 1f, 0f, 0.03f); hiss(0, 1_400, 500f, 1_400f, 0.3f, 1f, 0.3f) }
+            Noise.ROBOT -> mix(660) { for ((k, f) in listOf(880f, 1_320f, 590f, 1_760f, 440f).withIndex()) note(k * 125, 105, f, f, 0.3f, 0.6f, 1.3f) }
+            Noise.LASER -> mix(560) { for (k in 0..1) note(k * 240, 230, 2_900f, 190f, 0.45f, 2.6f, 0.8f) }
+            Noise.COIN -> mix(520) { note(0, 75, 988f, 988f, 0.34f, 0.5f, 1.2f); note(75, 430, 1_319f, 1_319f, 0.34f, 3f, 1.2f) }
+            Noise.LEVEL -> mix(820) { for ((k, f) in listOf(392f, 494f, 587f, 784f, 988f, 1_175f, 1_568f).withIndex()) note(k * 72, if (k == 6) 370 else 82, f, f, 0.3f, if (k == 6) 3f else 0.6f, 1.2f) }
+            Noise.GAMEOVER -> mix(1_250) { for ((k, f) in listOf(523f, 392f, 330f, 262f).withIndex()) note(k * 190, if (k == 3) 650 else 175, f, if (k == 3) f * 0.94f else f, 0.32f, if (k == 3) 2f else 0.8f, 1.3f, if (k == 3) 0.02f else 0f) }
+            Noise.DRUMS -> mix(1_500) { repeat(38) { k -> hiss(k * 29, 42, 250f, 3_400f, 0.35f + k * 0.014f, 6f); note(k * 29, 40, 190f, 165f, 0.2f + k * 0.01f, 6f) }; hiss(1_110, 380, 3_500f, 10_500f, 1.3f, 4f); note(1_110, 190, 130f, 55f, 1f, 6f) }
+            Noise.GONG -> mix(2_200) { for ((f, v) in listOf(165f to 0.36f, 248f to 0.34f, 392f to 0.34f, 523f to 0.26f, 737f to 0.2f, 1_043f to 0.13f)) note(0, 2_150, f, f * 0.985f, v, 3f, 0f, 0.006f); hiss(0, 700, 400f, 4_200f, 0.5f, 4f, 0.02f) }
+            Noise.BELL -> mix(2_000) { for ((m, v) in listOf(0.5f to 0.24f, 1f to 0.36f, 1.19f to 0.2f, 1.5f to 0.16f, 2f to 0.24f, 2.66f to 0.1f)) note(0, 1_950, 330f * m, volume = v, fade = 2f + m * 1.4f); hiss(0, 25, 1_500f, 7_000f, 0.5f, 8f) }
+            Noise.JINGLE -> mix(960) { for (k in 0..4) for ((j, f) in listOf(3_900f, 4_870f, 6_100f).withIndex()) { note(k * 175 + j * 9, 150, f, volume = if (k % 2 == 0) 0.2f else 0.12f, fade = 6f); if (j == 0) hiss(k * 175, 70, 5_000f, 11_000f, 0.35f, 7f) } }
+            Noise.WHISTLE -> mix(900) { for ((at, ms) in listOf(0 to 190, 260 to 600)) { note(at, ms, 2_750f, 2_820f, 0.38f, 0.4f, 0f, 0.05f); note(at, ms, 2_900f, 2_860f, 0.25f, 0.4f, 0f, 0.05f); hiss(at, ms, 2_200f, 6_000f, 0.16f, 0.5f) } }
+            Noise.PHWOAR -> mix(1_050) { note(0, 330, 1_050f, 2_350f, 0.5f, 0.6f); note(430, 200, 1_050f, 1_950f, 0.5f, 0.5f); note(625, 400, 1_950f, 820f, 0.5f, 0.9f) }
+            Noise.SLIDE -> mix(900) { note(0, 420, 480f, 1_750f, 0.5f, 0.5f, 0f, 0.012f); note(430, 450, 1_750f, 400f, 0.5f, 0.8f, 0f, 0.012f) }
+            Noise.KAZOO -> mix(1_000) { for ((k, f) in listOf(392f, 392f, 440f, 392f, 523f, 494f).withIndex()) voice(listOf(0, 110, 210, 400, 590, 780)[k], listOf(95, 90, 170, 170, 170, 210)[k], f, f * 1.01f, 0.6f, 2_000f, 0.02f) }
+            Noise.VUVUZELA -> mix(1_250) { for (f in listOf(233f, 235f, 466f)) { voice(0, 1_220, f * 0.97f, f, 0.45f, 900f) } }
+            Noise.GUITAR -> mix(1_500) { for ((at, f) in listOf(0 to 82f, 190 to 82f, 380 to 98f)) for (m in listOf(1f, 1.5f, 2f, 3f)) note(at, if (at == 380) 1_080 else 165, f * m, f * m * 1.002f, 0.34f, if (at == 380) 1.6f else 2f, 2.4f) }
+            Noise.THUNDER -> mix(2_100) { hiss(0, 260, 500f, 7_000f, 1.8f, 4f, 0.001f, grain = 0.6f); hiss(120, 1_950, 160f, 900f, 2.8f, 2.6f, 0.05f, grain = 0.4f, toHigh = 320f); note(120, 1_300, 95f, 50f, 0.4f, 2.4f, 0.8f) }
+            Noise.SMASH -> mix(950) { hiss(0, 130, 1_500f, 10_500f, 1.7f, 6f, 0.0005f); val at = Random(5); repeat(16) { k -> note(30 + k * 38 + at.nextInt(30), 130, 2_600f + at.nextInt(4_600), volume = 0.3f * (1 - k / 18f), fade = 8f) } }
+            Noise.HEART -> mix(1_250) { for (k in 0..1) { note(k * 620, 130, 330f, 170f, 1f, 5f, 0.7f); hiss(k * 620, 60, 150f, 900f, 0.9f, 7f); note(k * 620 + 190, 150, 270f, 140f, 0.85f, 5f, 0.7f); hiss(k * 620 + 190, 60, 150f, 800f, 0.7f, 7f) } }
+            Noise.SCRATCH -> mix(560) { hiss(0, 150, 500f, 1_200f, 1.5f, 0.6f, 0.01f, toHigh = 5_500f); note(0, 150, 300f, 1_400f, 0.4f, 1f, 1f); hiss(170, 330, 400f, 6_000f, 1.6f, 1.4f, 0.01f, toHigh = 700f); note(170, 320, 1_700f, 140f, 0.4f, 1.4f, 1f) }
+            Noise.PHONE -> mix(1_150) { for (k in 0..1) for (j in 0..9) note(k * 570 + j * 42, 40, if (j % 2 == 0) 1_180f else 1_480f, volume = 0.36f, fade = 1.2f, edge = 0.3f) }
+            Noise.DOORBELL -> mix(1_500) { note(0, 850, 659f, volume = 0.45f, fade = 4f); note(0, 500, 1_977f, volume = 0.1f, fade = 6f); note(480, 1_000, 523f, volume = 0.45f, fade = 3.5f); note(480, 500, 1_569f, volume = 0.1f, fade = 6f) }
+            Noise.KNOCK -> mix(700) { for (at in listOf(0, 150, 300, 500)) { note(at, 95, 260f, 165f, 0.9f, 8f); hiss(at, 32, 400f, 3_200f, 1f, 8f) } }
+            Noise.VROOM -> mix(1_400) { rasp(0, 520, 62f, 165f, 0.9f, 900f); rasp(500, 870, 95f, 235f, 1f, 1_100f); voice(0, 1_370, 62f, 200f, 0.3f, 500f) }
+            Noise.TRAIN -> mix(1_200) { for ((at, ms) in listOf(0 to 280, 380 to 790)) { for (f in listOf(370f, 440f, 554f, 740f)) note(at, ms, f, f * 0.98f, 0.24f, 0.7f, 0.5f); hiss(at, ms, 900f, 4_500f, 0.35f, 0.8f, 0.03f) } }
+            Noise.UFO -> mix(1_300) { note(0, 640, 520f, 1_150f, 0.42f, 0.4f, 0f, 0.14f); note(620, 660, 1_150f, 420f, 0.42f, 0.7f, 0f, 0.14f) }
+            Noise.MAGIC -> mix(1_250) { for (k in 0..11) note(k * 58, 500, 1_047f * 2f.pow(listOf(0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 28)[k] / 12f), volume = 0.2f, fade = 6f) }
+            Noise.BOO -> mix(1_300) { for ((k, f) in listOf(150f, 178f, 205f, 237f, 271f).withIndex()) voice(k * 35, 1_100, f, f * 0.86f, 0.28f, 400f + k * 25, 0.014f); hiss(0, 1_200, 200f, 900f, 0.3f, 1f, 0.1f) }
+            Noise.CROWD -> mix(1_700) { for ((k, f) in listOf(310f, 385f, 440f, 520f, 610f).withIndex()) voice(k * 45, 1_400, f, f * 1.12f, 0.2f, 1_000f + k * 130, 0.03f); hiss(0, 1_650, 700f, 4_200f, 0.9f, 1.2f, 0.15f, grain = 0.25f) }
+            Noise.CAMERA -> mix(260) { hiss(0, 28, 1_500f, 9_000f, 1.4f, 8f); note(0, 24, 900f, 500f, 0.4f, 8f); hiss(95, 45, 1_000f, 7_000f, 1.2f, 8f) }
         }
     }
 }

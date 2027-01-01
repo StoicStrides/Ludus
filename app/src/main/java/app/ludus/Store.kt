@@ -78,7 +78,7 @@ class Store(private val context: Context) {
                 prefs.getStringSet("learned", null).orEmpty().let { saved -> Game.entries.filter { it.name in saved }.toSet() },
                 Guise(prefs.getInt("who", 0), prefs.getInt("colour", 0)).takeIf { it.valid } ?: Guise(), prefs.getBoolean("cheers", true), prefs.getBoolean("own", true),
                 prefs.getString("limits", null).orEmpty().split(',').mapNotNull { one -> val (name, n) = one.split('=').takeIf { it.size == 2 } ?: return@mapNotNull null; Game.entries.firstOrNull { it.name == name }?.let { it to (n.toIntOrNull() ?: 0) } }.toMap(),
-                prefs.getBoolean("hints", true), emotes("tray") ?: usual.tray, emotes("made").orEmpty(), prefs.getBoolean("stay", false),
+                prefs.getBoolean("hints", true), emotes("tray")?.let(::freshen) ?: usual.tray, emotes("made").orEmpty(), prefs.getBoolean("stay", false),
             )
         }
         set(value) = prefs.edit()
@@ -104,6 +104,12 @@ class Store(private val context: Context) {
     fun read(build: Int) = prefs.edit().putInt("read", build).apply()
 
     private fun emotes(key: String) = prefs.getString(key, null)?.lines()?.filter { it.isNotEmpty() }?.mapNotNull(Emote::of)
+
+    /** The ones they've got to hand might have been given better sounds since. Their own stay exactly how they made them. */
+    private fun freshen(tray: List<Emote>): List<Emote> {
+        val made = emotes("made").orEmpty().map { it.what }.toSet(); val now = emotes.values.flatten().associateBy { it.what }
+        return tray.map { if (it.what in made) it else now[it.what] ?: it }
+    }
 
     /** Every emote that comes with the app, a page at a time. */
     val emotes: Map<String, List<Emote>> by lazy { context.assets.open("emotes.txt").bufferedReader().useLines { Emote.read(it) } }

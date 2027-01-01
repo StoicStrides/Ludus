@@ -6,6 +6,11 @@ import java.text.BreakIterator
 enum class Sound {
     NONE, HAHA, BONE, NOPE, HONK, SPLAT, BOING, SPLASH, SOB, WHOOSH, CLAP, CLUCK, FART, HORN, WOMP, SNORE, KISS, DING, SHOUT, GAVEL, SPOON, BOOM,
     BADUM, CRICKETS, DOOM, SIREN, BARK, MEOW, MOO, BURP, POP, TILL, TADA, SCREAM, GLUG, OOH, BUZZER, TICK,
+    // Since 0.2.11. Anything older doesn’t make a sound for these.
+    QUACK, OINK, NEIGH, BAA, RIBBIT, CHIRP, ROAR, HOWL, HISS, BUZZ, SQUEAK, MWAHAHA, GIGGLE,
+    GASP, SNEEZE, COUGH, RASPBERRY, SLURP, CRUNCH, SLAP, PUNCH, GHOST, ROBOT, LASER, COIN, LEVEL,
+    GAMEOVER, DRUMS, GONG, BELL, JINGLE, WHISTLE, PHWOAR, SLIDE, KAZOO, VUVUZELA, GUITAR, THUNDER, SMASH,
+    HEART, SCRATCH, PHONE, DOORBELL, KNOCK, VROOM, TRAIN, UFO, MAGIC, BOO, CROWD, CAMERA,
 }
 
 /** How a scene moves. The order matters here too. */
@@ -82,5 +87,5 @@ object Cheers {
     val LOVE = Emote("❤️", Sound.KISS)
     val COOL = Emote("😎", Sound.DING)
     val USUAL = listOf(LAUGH, SKULL, FINGER, CLOWN, POO, AUBERGINE, PEACH, SICK, CRY, FIRE, CLAP, CHICKEN, FART, HORN, TROMBONE, SNORE, LOVE, COOL) +
-        listOf("Bollocks!", "Hurry up!", "Skill issue", "Get in!").map { Emote(it, Sound.SHOUT) }
+        listOf(Emote("Bollocks!", Sound.SHOUT), Emote("Hurry up!", Sound.TICK), Emote("Skill issue", Sound.MWAHAHA), Emote("Get in!", Sound.CROWD))
 }

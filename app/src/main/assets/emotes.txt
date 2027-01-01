@@ -2,28 +2,50 @@
 = HONK
 🤡
 = HAHA
-😂 🤣 😆 😹 😁 😝 😜 🤪 😛
+😂 🤣 😆 😹 😁
+= GIGGLE
+😝 😜 🤪 😛
 = HAHA BOUNCE
-😀 😄 🙃 🥳 🤭
+😀 😄 🙃
+= KAZOO BOUNCE
+🥳
+= GIGGLE BOUNCE
+🤭
 = DING
-😎 😏 😇 🤓 🧐 🤩 😌 😉 🥸 🤠
+😎 😏 😇 🤓 🧐 😌 😉 🥸 🤠
+= MAGIC
+🤩
 = KISS
 😍 🥰 😘 😚 🤗
 = SOB
 😭 😢 🥺 😿 😞 🥲 😩 😫
 = SCREAM SLAM
 😱 🙀 😨 😰 🤯
+= GASP
+😮 😲 😳 🫢
 = OOH
-😮 😲 😳 🫣 🫢 😬 🤨 🤔 🙄 😑 😐 🫠 🫥
+🫣 😬 🤔 🙄 😑 😐 🫠
+= SCRATCH
+🤨 🫥
 = SHOUT SLAM
-😡 🤬 😤 👿 😾
+😡 🤬 😤 😾
+= MWAHAHA SLAM
+👿
 = SPLASH
-🤮 🤢 🤧
+🤮 🤢
+= SNEEZE
+🤧
 = SNORE
-😴 🥱 😪 🤤
+😴 🥱 😪
+= SLURP
+🤤
 = NOPE
-🤐 🤫 🫡 😒 🤥 😵 🥴 🥶 🤕 🤒 😷
-= SCREAM RAIN
+🤐 🤫 🫡 😒 🤥 🥴 🥶 🤕
+= GAMEOVER
+😵
+= COUGH
+🤒 😷
+= PHWOAR RAIN
 🥵
 
 # Rude
@@ -34,73 +56,161 @@
 = SPLAT RAIN
 💦 💧
 = BOING BOUNCE
-🍆 🍑 🍌 🌭 🥒 🥖 🥕 🌽 🍈 🍒 🥜
+🍆 🍑 🌭 🥒 🥖 🌽 🍈 🍒
+= SLIDE BOUNCE
+🍌
+= CRUNCH BOUNCE
+🥕 🥜
+= RASPBERRY
+👅
 = BOING
-👅 👄 💋 🫦 👙 🩲 🩳
+👄 💋
+= PHWOAR
+🫦 👙 🩲 🩳
 = FART
 💨 🚽 🧻 🪠
 = BURP
 🍺
 = OOH
-🔞 😈 🩱
+🔞 🩱
+= MWAHAHA
+😈
 = NOPE SPIN
-🫃 🤏
+🫃
+= SLIDE SPIN
+🤏
 
 # Hands and people
 = CLAP
-👏 🙌 🫶 🤝
+👏 🫶 🤝
+= CROWD
+🙌
 = DING
-👍 👌 🤟 🤘 🤙 ✌️ 🤞 💪 🫰 🫵
+👍 👌 🤟 ✌️ 🤞 🫰 🫵
+= GUITAR
+🤘
+= PHONE
+🤙
+= LEVEL
+💪
+= BOO
+👎
+= SLAP
+✋ 🤚
 = NOPE
-👎 ✋ 🤚 🙅 🙅‍♂️ 🙅‍♀️
-= BONE SLAM
+🙅 🙅‍♂️ 🙅‍♀️
+= PUNCH SLAM
 👊 ✊ 🤛 🤜
 = OOH
 👋 🙏 🤌 🤷 🤷‍♂️ 🤷‍♀️ 👀 👂 👃 🧠 👁️
-= WOMP
+= SLAP
 🤦 🤦‍♂️ 🤦‍♀️
+= PHWOAR BOUNCE
+💃
 = TADA BOUNCE
-💃 🕺 👯 🤸 🏃 🧙 🧚 🧜
+🕺 🏃 🧜
+= CROWD BOUNCE
+👯
+= SLIDE BOUNCE
+🤸
+= MAGIC BOUNCE
+🧙 🧚
 = HORN
-👑 🥷 👮 🕵️ 🧛 🧟
+👑 🥷
+= SIREN
+👮
+= CAMERA
+🕵️
+= MWAHAHA
+🧛
+= GHOST
+🧟
 = BADUM
-👶 👵 👴 🧓 🎅 🤶 🧑‍⚖️ 🧑‍🍳
+👶 👵 👴 🧓 🧑‍⚖️ 🧑‍🍳
+= JINGLE
+🎅 🤶
 
 # Animals
 = CLUCK
-🐔 🐓 🐣 🐤 🦃 🦆
+🐔 🐓 🦃
+= CHIRP
+🐣 🐤
+= QUACK
+🦆
 = BARK
-🐶 🐕 🐩 🐺 🦊
+🐶 🐕 🐩 🦊
+= HOWL
+🐺
 = MEOW
-🐱 🐈 🐈‍⬛ 🦁 🐯
+🐱 🐈 🐈‍⬛
+= ROAR
+🦁 🐯
 = MOO
 🐮 🐄 🐂 🐃
+= OINK
+🐷 🐖
 = FART
-🐷 🐖 🦨 🦛
+🦨 🦛
+= QUACK
+🦢
 = HONK
-🦢 🦭
+🦭
+= BAA
+🐐 🐑
 = SCREAM
-🐐 🐒 🙈 🙉 🙊 🐵 🦍 🦧 🐑
+🐒 🙈 🙉 🙊 🐵 🦧
+= ROAR
+🦍
 = SPLAT
-🐌 🐸 🐙 🦑 🪱 🐛
+🐌 🐙 🦑 🪱 🐛
+= RIBBIT
+🐸
+= SLAP
+🐟 🐠
 = SPLASH
-🐟 🐠 🐡 🦈 🐳 🐬 🦞 🦀
+🐡 🦈 🐳 🦞 🦀
+= SQUEAK
+🐬
+= SQUEAK BOUNCE
+🐰 🐇 🐹 🐭 🐀 🦔
 = BOING BOUNCE
-🐰 🐇 🦘 🐹 🐭 🐀 🦔
+🦘
+= HISS
+🐍 🦎
 = OOH
-🐍 🦎 🐢 🐊 🦖 🦕 🐉 🦥 🦦 🦝
+🐢 🦥 🦦 🦝
+= ROAR
+🐊 🦖 🦕 🐉
+= BUZZ
+🐝 🪰 🦟
 = TICK
-🐝 🕷️ 🪳 🪰 🦟 🐜
+🕷️ 🪳 🐜
+= NEIGH
+🦄
 = TADA
-🦄 🦋 🦚 🦩 🦜 🕊️
+🦋
+= CHIRP
+🦚 🦩 🦜 🕊️
 
 # Food and drink
 = GLUG
-🍻 🥂 🍷 🍸 🍹 🥃 🍾 🧃 ☕ 🫖 🥛 🧉
+🍻 🥂 🍸 🍹 ☕ 🫖 🥛 🧉
+= SMASH
+🍷 🥃 🍾
+= SLURP
+🧃
 = POP
-🍕 🍔 🍟 🌮 🌯 🍗 🥩 🥓 🍳 🧀 🥨 🥪 🍝 🍜 🍣 🍤
+🍕 🍔 🌯 🥩 🍳 🧀 🥪 🍣 🍤
+= CRUNCH
+🍟 🌮 🍗 🥓 🥨
+= SLURP
+🍝 🍜
 = POP BOUNCE
-🍩 🍪 🎂 🧁 🍰 🍫 🍬 🍭 🍦 🍿 🥧
+🍩 🎂 🧁 🍰 🍫 🍬 🍭 🥧
+= CRUNCH BOUNCE
+🍪 🍿
+= SLURP BOUNCE
+🍦
 = SPLAT
 🍅 🥚 🍉 🍓 🍍 🥑 🥔 🧅 🧄 🥦 🫘
 = WHOOSH
@@ -108,158 +218,311 @@
 
 # Party
 = TADA BURST
-🎉 🎊 🎁 🪅 🪩 ✨
+🎉 🎊 🎁 🪅
+= UFO BURST
+🪩
+= MAGIC BURST
+✨
 = HORN
-📢 📣 📯 🎷 🎸 🥁 🎤 🎹
+📢 📣 🎤 🎹
+= VUVUZELA
+📯
+= KAZOO
+🎷
+= GUITAR
+🎸
+= DRUMS
+🥁
 = WOMP
-🎺 🎻 🪗
+🎺 🎻
+= KAZOO
+🪗
+= RASPBERRY
+🎈
 = POP
-🎈 🎆 🎇 🧨
+🎆 🎇 🧨
+= CROWD
+🏆
+= LEVEL
+🥇
 = TADA
-🏆 🥇 🏅 🎖️ 🥈 🥉
+🏅 🎖️ 🥈 🥉
 = TILL RAIN
-💰 💸 💵 💷 🤑 💎 🪙
+💰 💸 💵 💷 🤑 💎
+= COIN RAIN
+🪙
 = BADUM
-🃏 🎲 🎯 🎰 🎳 🎮 🕹️ 🎭 🎪 🎬 🎩 🪄
+🃏 🎯 🎰 🎳 🎭 🎩
+= DRUMS
+🎲 🎪
+= LEVEL
+🎮 🕹️
+= CAMERA
+🎬
+= MAGIC
+🪄
+= WHISTLE BOUNCE
+⚽ 🏀 🏈 🏏 🏉
 = HORN BOUNCE
-⚽ 🏀 🏈 🎾 🥊 🏏 🏉
+🎾
+= PUNCH BOUNCE
+🥊
 = TICK
 ⏰ ⏳ ⌛ ⏱️
 
 # Christmas
+= JINGLE
+🎄 ☃️ ⛄
 = SPOON
-🎄 ❄️ ☃️ ⛄ 🔔 🌟
+❄️
+= BELL
+🔔
+= MAGIC
+🌟
+= JINGLE BOUNCE
+🦌 🛷
 = SPOON BOUNCE
-🦌 🛷 🧦 🧣 🧤 🕯️ 🪵
+🧦 🧣 🧤 🕯️
+= KNOCK BOUNCE
+🪵
 
 # Doom
 = BONE
 💀 ☠️ 🦴 🩻
-= DOOM SLAM
-⚰️ 🪦 👻 👹 👺 👽 👾 🤖 🎃 🗿
+= BELL SLAM
+⚰️
+= GHOST SLAM
+🪦 👻 🎃
+= MWAHAHA SLAM
+👹 👺
+= UFO SLAM
+👽
+= LASER SLAM
+👾
+= ROBOT SLAM
+🤖
+= GONG SLAM
+🗿
 = WHOOSH
 🔥 🌋 ☄️ 🚀 🌪️ 🧯
 = BOOM SLAM
-💥 💣 ⚡ 🌩️
+💥 💣
+= THUNDER SLAM
+⚡ 🌩️
 = SIREN
 🚨 🚑 🚒 🚓 🆘 ⛔ 🚩 ⚠️
 = BUZZER
-❌ 🚫 📉 🛑
+❌ 🚫 🛑
+= GAMEOVER
+📉
 = SPLAT
-🩸 🧟‍♂️ 🔪 🪓 🔨
+🩸 🧟‍♂️ 🔪 🪓
+= SMASH
+🔨
 
 # Everything else
+= HEART
+💖 💘 💝 💕
 = KISS
-❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💖 💘 💝 💕
-= SOB
+❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎
+= HEART
 💔 ❤️‍🩹
 = WHOOSH
-❤️‍🔥 💯 💫 💢 🌈 ☀️ 🌊 🌝 🌚
+❤️‍🔥 💫 💢 ☀️ 🌊 🌝 🌚
+= LEVEL
+💯
+= MAGIC
+🌈
 = DING
-💡 ✅ ❓ ❗ 🔑 📌 🧿 🔮
+💡 ✅ ❓ ❗ 🔑 📌
+= DOORBELL
+🧿
+= MAGIC
+🔮
+= VROOM
+🚗 🚜 🛴
 = HONK
-🚗 🚜 🚲 🛴 🚂 🚁 ✈️ 🛸 ⛵
+🚲 🚁 ✈️ ⛵
+= TRAIN
+🚂
+= UFO
+🛸
 = TICK
-🧂 🪑 🧱 🪤 🧲 🧼 🪣 🧹 🛁 📱 🔋 🪫 📎 🧾
+🧂 🪑 🪤 🧲 🧼 🪣 🧹 🛁 📎 🧾
+= KNOCK
+🧱
+= ROBOT
+📱 🔋 🪫
 = CRICKETS
-🦗 🍃 🌵 🪨 🧊 🌧️
+🦗 🍃 🌵 🪨
+= CRUNCH
+🧊
+= THUNDER
+🌧️
 
 # Shouts
-= SHOUT
+= TICK
 Hurry up!
+= CROWD
 Get in!
+= SHOUT
 Come on!
 Oi oi!
 Oi!
+= CROWD
 Wahey!
 Let’s go!
+= SHOUT
 Have it!
+= CROWD
 Scenes!
 Limbs!
+= DOOM
 Oh no
+= SHOUT
 Oh yes
+= GASP
 What?!
+= SOB
 Mercy!
+= SIREN
 Help!
 Send help
+= MWAHAHA
 Skill issue
+= WHISTLE
 Sit down
+= SHOUT
 Stay down
+= LEVEL
 Too easy
+= TILL
 Lucky!
 Jammy git
+= SHOUT
 Fluke!
+= BOO
 Rigged!
 Fix!
 Refund!
+= WHISTLE
 VAR!
 Ref!
+= GAVEL
 Objection!
 Shame!
+= BOO
 Cheat!
+= SHOUT
 Liar!
+= HISS
 Snake!
+= BOO
 Judas!
 Traitor!
+= SIREN
 Grass!
+= GASP
 Betrayal!
 I trusted you
+= MWAHAHA
 Revenge!
+= DOOM
 This is war
 You’re next
+= MWAHAHA
 Watch your back
 Payback time
+= WOMP
 Not today
+= GONG
 Read it and weep
+= SOB
 Cry about it
+= CRICKETS
 Who asked?
 Nobody cares
+= COUGH
 Big if true
+= SHOUT
 Citation needed
+= GAVEL
 That’s illegal
+= SHOUT
 I’m telling Mum
 Nan would be ashamed
 Not in front of Nan
+= JINGLE
 Merry Christmas!
+= BOO
 Bah humbug
+= GLUG
 Get the beers in
 Down it!
 Your round
 Shots!
+= SHOUT
 Put the kettle on
+= SQUEAK
 I need a wee
+= KNOCK
 Wake up!
+= TICK
 Any day now
 Tick tock
+= GONG
 We’ll all be dead soon
+= SOB
 My hair’s going grey
+= SNORE
 Still waiting
+= SHOUT
 Take your time
 Did you die?
 Miss me?
+= WOMP
 I’m fine
 This is fine
+= TADA
 Nailed it
+= LEVEL
 Big brain
+= CRICKETS
 No thoughts
+= LEVEL
 Genius
 Talent
+= MAGIC
 Unreal
+= CROWD
 Class
+= SHOUT
 Well played
+= GAMEOVER
 Good game
+= HEART
 Love you
+= WOMP
 Sorry not sorry
+= SCRATCH
 Plot twist!
+= TADA
 Ta-da!
+= SLIDE
 Yoink!
 Yeet!
+= CRUNCH
 Nom nom
+= PUNCH
 Brutal
 Savage
+= CRICKETS
 Awkward
+= WHISTLE
 Steady on
+= GASP
 How rude
+= SNORE
 Boring!
 Yawn
 
@@ -267,24 +530,37 @@ Yawn
 = SHOUT
 Bollocks!
 Fuck off!
+= CROWD
 Fuck yes!
+= DOOM
 Oh fuck
+= SHOUT
 For fuck’s sake
+= PUNCH
 Get fucked
+= SHOUT
 Fuck this
 Fuck around, find out
+= SCRATCH
 What the fuck
+= SHOUT
 Piss off
 Sod off
 Bugger off
+= VROOM
 Jog on
 Do one
+= RASPBERRY
 Up yours
+= SPLAT
 Eat shit
 Shit!
 Shit the bed
+= SHOUT
 No shit, Sherlock
+= BOING
 Balls
+= SHOUT
 Arse
 Bloody hell
 Wank
@@ -298,34 +574,52 @@ Twat
 Arsehole
 Bastard!
 Smug bastard
+= TILL
 Lucky bastard
+= SHOUT
 Absolute shithouse
 You utter weapon
 Cockwomble
 Fannying about
+= SPLAT
 Shitting myself
+= SHOUT
 Thick as pigshit
+= RASPBERRY
 Kiss my arse
 Lick my balls
+= SHOUT
 Suck it
 Stick it up your arse
+= SLAP
 Bent over and spanked
+= PHWOAR
 That’s what she said
 Phwoar
 Ooh, matron
+= SHOUT
 Wet wipe
 Pillock
+= HONK
 Numpty
 Muppet
 Plonker
+= SHOUT
 Melt
 Cheeky sod
+= HONK
 Clown shoes
+= FART
 Who farted?
 Wasn’t me
 Better out than in
+= SLIDE
 Tits up
+= SHOUT
 Pissing it
+= RASPBERRY
 Talking out your arse
+= GAMEOVER
 You’re shit at this
+= SHOUT
 And you know you are

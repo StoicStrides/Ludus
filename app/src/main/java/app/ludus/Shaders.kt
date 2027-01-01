@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import kotlin.math.abs
+import kotlin.math.hypot
 
 private const val NOISE = """
 float hash(float2 p) { p = fract(p * float2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -19,9 +20,26 @@ float dot2(float2 v) { return dot(v, v); }
 """
 
 private const val HEAD = """
-uniform float2 size; uniform float time; uniform float2 tilt; uniform float unit;
-layout(color) uniform half4 near; layout(color) uniform half4 deep; layout(color) uniform half4 wash; uniform float washed;
-""" + NOISE
+uniform float2 size; uniform float time; uniform float flow; uniform float2 tilt; uniform float unit;
+layout(color) uniform half4 nearA; layout(color) uniform half4 deepA; layout(color) uniform half4 hueA; uniform float huedA;
+layout(color) uniform half4 nearB; layout(color) uniform half4 deepB; layout(color) uniform half4 hueB; uniform float huedB;
+uniform float2 from; uniform float reach; uniform float heat; uniform float pale;
+layout(color) uniform half4 wash; uniform float washed;
+""" + NOISE + """
+float lum(half3 c) { return dot(c, half3(0.3, 0.59, 0.11)); }
+half3 dye(half3 c, half3 h, float k) { return mix(c, min(h * half(lum(c) / max(lum(h), 0.06)), half3(1.0)), half(k)); }
+half3 foot(half3 c, half3 h, float k, float2 p) {
+    float up = smoothstep(1.02 - 0.7 * heat, 1.12, p.y / size.y + 0.02 * sin(p.x / size.x * 9.0 + flow));
+    return mix(c, h * half(1.0 - 0.25 * (1.0 - pale)), half(up * k * (0.5 - 0.2 * pale)));
+}
+"""
+
+/** The new colour pours out from the middle of the game, over the one before. */
+private const val TAKE = """half4 main(float2 p) {
+    float away = length(p - from) + (noise(p / unit / 26.0) - 0.5) * 46.0 * unit;
+    half got = half(1.0 - smoothstep(reach - 44.0 * unit, reach, away));
+    half4 near = mix(nearA, nearB, got); half4 deep = mix(deepA, deepB, got); half3 hue = mix(hueA, hueB, got).rgb; float hued = mix(huedA, huedB, float(got));
+"""
 
 /** The table itself. Each theme's is painted afresh as often as it needs to be, so that it can breathe, flicker or roll by. */
 class Backdrop(private val style: Style) {
@@ -39,26 +57,42 @@ class Backdrop(private val style: Style) {
     } - SLACK
     private var leanX = 0f; private var leanY = 0f; private var leanAt = 0f
     private var tint = 0f
-    private val shader: RuntimeShader? = runCatching { RuntimeShader(HEAD + code(style.look)) }.getOrNull()
+    private val shader: RuntimeShader? = runCatching { RuntimeShader(HEAD + code(style.look).replace("half4 main(float2 p) {\n", TAKE).replace("return half4(mix(c,", "return half4(mix(foot(c, hue, hued, p),")) }.getOrNull()
+    private val scenery = Scenery(style)
+    private var settled = true
 
     /** Whether it would look any different by now. */
-    fun due(time: Float, tiltX: Float, tiltY: Float, washed: Float = 0f): Boolean {
+    fun due(time: Float, tiltX: Float, tiltY: Float, washed: Float = 0f, scene: Scene? = null): Boolean {
         val since = abs(time - leanAt)
+        // One more once it's all settled down, so that it isn't left part of the way there.
+        if (scene != null && (if (scene.moving) since >= QUICK else !settled)) return true
+        if (style.look == Look.DOODLE && scene?.motifs.orEmpty().isNotEmpty() && since >= Scenery.BOIL) return true
         return since >= pace || washed != tint || since > 1 / 30f - SLACK && (abs(tiltX - leanX) > 0.015f || abs(tiltY - leanY) > 0.015f)
     }
 
-    /** [wash] tints everything for a moment, as when a wild card changes the colour. */
-    fun draw(c: Canvas, w: Float, h: Float, density: Float, time: Float, tiltX: Float, tiltY: Float, wash: Int, washed: Float) {
-        if (due(time, tiltX, tiltY, washed)) { leanX = tiltX; leanY = tiltY; leanAt = time; tint = washed }
+    /** [wash] tints everything for a moment, as when a wild card changes the colour. [scene] is what the game has to say, and it spreads out from ([x], [y]). */
+    fun draw(c: Canvas, w: Float, h: Float, density: Float, time: Float, tiltX: Float, tiltY: Float, wash: Int, washed: Float, scene: Scene? = null, x: Float = w / 2, y: Float = h / 2) {
+        if (due(time, tiltX, tiltY, washed, scene)) { leanX = tiltX; leanY = tiltY; leanAt = time; tint = washed; settled = scene?.moving != true }
         box.set(0f, 0f, w, h)
-        kept.draw(c, box, time, Kept.NEVER, leanAt) { paint(it, w, h, density, time, tiltX, tiltY, wash, washed) }
+        kept.draw(c, box, time, Kept.NEVER, leanAt) { paint(it, w, h, density, time, tiltX, tiltY, wash, washed, scene, x, y); if (scene != null) scenery.draw(it, scene, w, h, density, time) }
     }
 
-    private fun paint(c: Canvas, w: Float, h: Float, density: Float, time: Float, tiltX: Float, tiltY: Float, wash: Int, washed: Float) {
+    private fun paint(c: Canvas, w: Float, h: Float, density: Float, time: Float, tiltX: Float, tiltY: Float, wash: Int, washed: Float, scene: Scene?, x: Float, y: Float) {
         val s = shader
         if (s != null) {
             s.setFloatUniform("size", w, h); s.setFloatUniform("time", time % 3_600f); s.setFloatUniform("tilt", tiltX, tiltY); s.setFloatUniform("unit", density)
-            s.setColorUniform("near", style.table); s.setColorUniform("deep", style.deep); s.setColorUniform("wash", wash); s.setFloatUniform("washed", washed)
+            val was = scene?.wasHued ?: 0f; val now = scene?.hued ?: 0f
+            // Paper is only tinged, or it would stop being paper.
+            val much = if (style.pale) 0.2f else 1f
+            fun dress(which: String, hue: Int, hued: Float) {
+                s.setColorUniform("near$which", dye(style.table, hue, hued * much)); s.setColorUniform("deep$which", dye(style.deep, hue, hued * much))
+                s.setColorUniform("hue$which", hue); s.setFloatUniform("hued$which", hued)
+            }
+            dress("A", scene?.was ?: style.accent, was); dress("B", scene?.hue ?: style.accent, now)
+            val across = scene?.spread ?: 1f
+            s.setFloatUniform("from", x, y); s.setFloatUniform("reach", across * across * (hypot(w, h) + 70 * density) + if (across >= 1f) 1e5f else 0f)
+            s.setFloatUniform("flow", scene?.flow ?: (time % 3_600f)); s.setFloatUniform("heat", scene?.heat ?: 0f); s.setFloatUniform("pale", if (style.pale) 1f else 0f)
+            s.setColorUniform("wash", wash); s.setFloatUniform("washed", washed)
             paint.shader = s
         } else if (paint.shader == null) {
             paint.shader = RadialGradient(w / 2, h * 0.4f, h * 0.7f, style.table, style.deep, Shader.TileMode.CLAMP)
@@ -67,7 +101,7 @@ class Backdrop(private val style: Style) {
     }
 
     /** Frames never come at exactly the right moment, and this stops one that's a hair early from having to wait for the next. */
-    private companion object { const val SLACK = 0.003f }
+    private companion object { const val SLACK = 0.003f; const val QUICK = 1 / 60f - SLACK }
 
     private fun code(look: Look) = when (look) {
         // Baize: fibres, a lamp overhead, and the corners in shadow.
@@ -102,19 +136,19 @@ half4 main(float2 p) {
     if (uv.y > sky) {
         float z = 0.16 / (uv.y - sky + 0.012);
         float x = (uv.x - 0.5 + tilt.x * 0.05) * z * 3.4;
-        float2 g = float2(x * 2.0, z * 2.6 + time * 0.55);
+        float2 g = float2(x * 2.0, z * 2.6 + flow * 0.55);
         float2 a = abs(fract(g) - 0.5);
         float2 wide = float2(0.012 + 0.010 * z, 0.018 + 0.016 * z);
         float line = max(1.0 - smoothstep(0.0, wide.x * 2.2, 0.5 - a.x), 1.0 - smoothstep(0.0, wide.y * 2.2, 0.5 - a.y));
         float dim = smoothstep(0.0, 0.12, uv.y - sky) * (0.10 + 0.20 * smoothstep(0.62, 1.0, uv.y));
-        c += half3(0.77, 0.29, 1.0) * half(line * dim);
+        c += dye(half3(0.77, 0.29, 1.0), hue, hued) * half(line * dim * (1.0 + heat * 0.8));
     } else {
         float2 q = floor(p / unit / 5.0);
         float s = hash(q);
         c += half3(0.8, 0.85, 1.0) * half(step(0.988, s) * (0.35 + 0.35 * sin(time * 2.0 + s * 900.0)));
     }
     float band = exp(-abs(uv.y - sky) * 42.0);
-    c += half3(1.0, 0.18, 0.53) * half(band * (0.30 + 0.05 * sin(time * 1.7)));
+    c += dye(half3(1.0, 0.18, 0.53), hue, hued) * half(band * (0.30 + 0.05 * sin(time * 1.7)));
     c *= half(0.93 + 0.07 * sin(p.y / unit * 3.1));
     return half4(mix(c, wash.rgb, half(washed * 0.4)), 1.0);
 }"""
@@ -156,7 +190,7 @@ half4 main(float2 p) {
     float nap = noise(q * float2(2.2, 0.5)) * 0.5 + hash(floor(q * 1.6)) * 0.5;
     half3 c = mix(deep.rgb, near.rgb, half(light)) * half(0.9 + nap * 0.18);
     float shine = 0.55 + 0.45 * sin((p.x + p.y * 0.6) / size.y * 7.0 + tilt.x * 3.0 + time * 0.35);
-    c += half3(0.89, 0.70, 0.31) * half(best * (0.05 + 0.13 * light * shine));
+    c += dye(half3(0.89, 0.70, 0.31), hue, hued * 0.7) * half(best * (0.05 + 0.13 * light * shine));
     return half4(mix(c, wash.rgb, half(washed * 0.45)), 1.0);
 }"""
         // Squared paper, with a margin that somebody has been told to stay out of.
@@ -167,7 +201,7 @@ half4 main(float2 p) {
     float line = max(smoothstep(9.0, 9.4, g.x), smoothstep(9.0, 9.4, g.y));
     float fibre = noise(q * 0.9) * 0.6 + noise(q * 0.13) * 0.4;
     half3 c = near.rgb * half(0.97 + 0.035 * fibre);
-    c = mix(c, half3(0.62, 0.78, 0.92), half(line * 0.55));
+    c = mix(c, dye(half3(0.62, 0.78, 0.92), hue, hued), half(line * 0.55));
     float margin = 1.0 - smoothstep(0.5, 1.1, abs(q.x - 25.0));
     c = mix(c, half3(0.93, 0.42, 0.46), half(margin * 0.75));
     float fall = smoothstep(0.35, 0.95, length((p - size * float2(0.5, 0.45)) / size.y));
@@ -182,18 +216,19 @@ half4 main(float2 p) {
     float y = q.y / n.y;
     float dither = mod(q.x + q.y, 2.0) * 0.5;
     float step1 = floor((y * 7.0) + dither) / 7.0;
-    half3 c = mix(deep.rgb, half3(0.20, 0.17, 0.44), half(clamp(step1 * 1.25, 0.0, 1.0)));
+    half3 sky = dye(half3(0.20, 0.17, 0.44), hue, hued);
+    half3 c = mix(deep.rgb, sky, half(clamp(step1 * 1.25, 0.0, 1.0)));
     float s = hash(q + 7.0);
     if (s > 0.991 && y < 0.6) c = mix(c, half3(0.95, 0.95, 0.85), half(0.18 + 0.3 * step(0.4, sin(time * 1.5 + s * 700.0))));
     float2 m = q - floor(n * float2(0.8, 0.2));
     if (dot2(m) < 30.0) c = half3(0.98, 0.93, 0.72);
-    if (dot2(m - float2(2.0, -1.0)) < 24.0) c = mix(deep.rgb, half3(0.20, 0.17, 0.44), half(0.25));
+    if (dot2(m - float2(2.0, -1.0)) < 24.0) c = mix(deep.rgb, sky, half(0.25));
     for (int k = 0; k < 3; k++) {
         float f = float(k);
         float x = q.x + floor(time * (1.0 + f * 1.4) + tilt.x * (3.0 + f * 4.0)) + f * 37.0;
         float hill = floor((noise(float2(x * (0.07 - f * 0.012), f * 9.0)) * 0.6 + noise(float2(x * 0.19, f * 5.0)) * 0.22) * n.y * (0.22 - f * 0.03));
         float top = floor(n.y * (0.72 + f * 0.1)) - hill;
-        if (q.y >= top) { c = mix(half3(0.17, 0.16, 0.42), half3(0.07, 0.10, 0.24), half(f / 2.0)); if (q.y < top + 1.0) c = mix(c, half3(0.36, 0.42, 0.85), half(0.55 - f * 0.13)); }
+        if (q.y >= top) { c = dye(mix(half3(0.17, 0.16, 0.42), half3(0.07, 0.10, 0.24), half(f / 2.0)), hue, hued); if (q.y < top + 1.0) c = mix(c, dye(half3(0.36, 0.42, 0.85), hue, hued), half(0.55 - f * 0.13)); }
     }
     return half4(mix(c, wash.rgb, half(washed * 0.45)), 1.0);
 }"""
@@ -216,10 +251,10 @@ half4 main(float2 p) {
         float f = float(k);
         float2 at = float2(hash(float2(f, 1.0)), hash(float2(f, 2.0))) * size;
         float glow = exp(-length(p - at) / unit / (18.0 + 14.0 * hash(float2(f, 3.0)))) * (0.10 + 0.06 * sin(time * (0.7 + f * 0.13) + f * 2.0));
-        half3 hue = f < 3.0 ? half3(0.95, 0.75, 0.3) : (f < 6.0 ? half3(0.9, 0.2, 0.2) : half3(0.3, 0.85, 0.5));
-        c += hue * half(glow);
+        half3 bulb = f < 3.0 ? half3(0.95, 0.75, 0.3) : (f < 6.0 ? half3(0.9, 0.2, 0.2) : half3(0.3, 0.85, 0.5));
+        c += dye(bulb, hue, hued * 0.85) * half(glow * (1.0 + heat));
     }
-    float snow = flakes(q, 64.0, 0.42, time) * 0.42 + flakes(q + 31.0, 40.0, 0.5, time) * 0.26 + flakes(q + 77.0, 25.0, 0.55, time) * 0.15;
+    float snow = flakes(q, 64.0, 0.42, flow) * 0.42 + flakes(q + 31.0, 40.0, 0.5, flow) * 0.26 + flakes(q + 77.0, 25.0, 0.55, flow) * 0.15;
     c = mix(c, half3(0.96, 0.98, 1.0), half(snow));
     return half4(mix(c, wash.rgb, half(washed * 0.45)), 1.0);
 }"""

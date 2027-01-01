@@ -314,6 +314,11 @@ class HostTest {
         assertEquals(emptyList<String>(), all.groupBy { it.what }.filter { it.value.size > 1 }.keys.toList())
         for (e in all) { assertEquals(e, e.tidy()); assertEquals(e, Emote.of(e.toString())); assertEquals("$e", e.what[0].code < 0x2000, e.word) }
         assertTrue((Cheers.USUAL.map { it.what } - all.map { it.what }.toSet()).toString(), all.map { it.what }.containsAll(Cheers.USUAL.map { it.what }))
+        // The ones that everyone starts with sound the same wherever they came from, and no sound goes to waste.
+        for (e in Cheers.USUAL) assertEquals(e.sound, all.first { it.what == e.what }.sound)
+        assertEquals(setOf(Sound.NONE), Sound.entries.toSet() - all.map { it.sound }.toSet())
+        // Phones send each other the number, so these can never move.
+        assertEquals(38, Sound.QUACK.ordinal); assertEquals(37, Sound.TICK.ordinal); assertEquals(89, Sound.entries.size)
         val back = Message.read(Message.Cheer("a", all[7], 3).bytes()) as Message.Cheer
         assertEquals(all[7], back.what)
         assertNull(Emote(" \u202E\n").tidy())

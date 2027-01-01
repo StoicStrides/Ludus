@@ -1,4 +1,9 @@
 # What each version changed, with the latest first. A release can't be built until its number is here.
+[11]
+The background now joins in with the game, in every theme. In Riot it takes on the colour that’s in play.
+In Go Fish the pond drains as it’s fished out, and every other game has something of its own.
+There are 51 new emote sounds, from a kazoo to an evil laugh, and hundreds of emotes now use them.
+Everyone at the table needs this version to hear the new sounds.
 [10]
 Playing with friends far away is usually quicker, and a bad connection is less likely to interrupt it, once you both have this version.
 [9]

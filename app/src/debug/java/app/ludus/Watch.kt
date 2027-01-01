@@ -22,7 +22,7 @@ class Watch : Activity() {
 
     private inner class Screen(activity: Activity) : View(activity) {
         private val shelf = Shelf(activity)
-        private val games = Game.entries.map { g -> g to Look.entries[(g.ordinal + 1) % 4] }.iterator()
+        private val games = Game.entries.map { g -> g to Look.entries[(g.ordinal + 1) % 8] }.iterator()
         private var rules: Rules? = null
         private var stage: Stage? = null
         private var now = 0L

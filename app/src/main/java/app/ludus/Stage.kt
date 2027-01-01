@@ -123,6 +123,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
         private set
     private lateinit var art: CardArt
     private lateinit var backdrop: Backdrop
+    private lateinit var scene: Scene
     lateinit var fx: Effects
     private lateinit var cries: Cries
         private set
@@ -224,6 +225,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
         stamps = Stamps(fx, style, d)
         cries = Cries(fx, style, d, stamps).also { it.size(w, h) }
         backdrop = Backdrop(style)
+        scene = Scene(style); set(jump = true)
         if (cw > 0) {
             if (this::art.isInitialized) art.rest()
             art = CardArt(shelf, style, (cw * 1.25f).toInt().coerceAtLeast(40))
@@ -231,6 +233,9 @@ class Stage(private val shelf: Shelf, val d: Float) {
         }
         Feel.look = style.look
     }
+
+    /** Tells the background how the game's going. */
+    private fun set(jump: Boolean = false) { if (this::scene.isInitialized) scene.aim(show, show?.turn?.takeIf { it >= 0 }?.let(::guyColor) ?: scene.hue, jump || still) }
 
     /** Paints a game's cards before they're needed, off the main thread. */
     private fun warm(s: Show) {
@@ -297,6 +302,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
         clockAt = time
         if (scold != null && before?.turn != after?.turn) scold = null
         house = next.house
+        next.beats.forEach(scene::happen); set(jump = before == null && after != null && !fresh)
         if (after == null) {
             sprites.clear(); order.clear(); picked = emptyList(); spots = emptyList(); hint = null
             fx.clear(); later.clear(); endCascade(); guys.clear(); clearProps()
@@ -969,6 +975,7 @@ class Stage(private val shelf: Shelf, val d: Float) {
         }
         dead.forEach(sprites::remove)
         zoom.step(dt, 60f, 0.9f)
+        scene.step(dt)
         if (s != null) ring.at += (if (s.clockwise) 16 else -16) * dt
         ring.v *= 1 - 2.4f * dt; ring.at += ring.v * dt
         washed = (washed - dt * 0.8f).coerceAtLeast(0f)
@@ -1289,7 +1296,7 @@ s.judging && s.me == s.turn && y > pileY + ch * 0.95f -> spots.filter { it.id < 
 
     fun draw(c: Canvas) {
         if (w == 0f) return
-        backdrop.draw(c, w, h, d, time, tiltX, tiltY, wash, washed)
+        backdrop.draw(c, w, h, d, time, tiltX, tiltY, wash, washed, scene, pileX, pileY)
         val s = show ?: return
         c.save()
         c.translate(fx.shakeX, fx.shakeY)
@@ -1700,7 +1707,7 @@ s.judging && s.me == s.turn && y > pileY + ch * 0.95f -> spots.filter { it.id < 
     }
 
     /** Whether anything's moving fast enough to be worth every frame that the screen can show. */
-    val busy: Boolean get() = held != 0 || hover != 0 || !fx.quiet || !cries.quiet || flyers.isNotEmpty() || splats.isNotEmpty() || washed > 0 || gavel >= 0 || abs(gold - 0.5f) in 0f..0.49f || throb > 0 ||
+    val busy: Boolean get() = held != 0 || hover != 0 || !fx.quiet || !cries.quiet || flyers.isNotEmpty() || splats.isNotEmpty() || washed > 0 || scene.moving || gavel >= 0 || abs(gold - 0.5f) in 0f..0.49f || throb > 0 ||
         zoom.moves(0.002f) || abs(ring.v) > 20 || bombSize.moves(0.01f) || bombX.moves(1f) || bombY.moves(1f) || cascade != null && (ghostLeft > 0 || ghosts.isNotEmpty()) ||
         sprites.values.any { it.wait > 0 || it.burning >= 0 || it.x.moves(0.5f) || it.y.moves(0.5f) || it.turn.moves(0.2f) || it.flip.moves(0.01f) || it.size.moves(0.005f) || it.lift.moves(0.02f) } ||
         guys.values.any { it.jump.moves(0.5f) || it.squash.moves(0.05f) } || spoons.any { it.x.moves(0.5f) || it.y.moves(0.5f) || it.turn.moves(0.5f) || it.size.moves(0.01f) }

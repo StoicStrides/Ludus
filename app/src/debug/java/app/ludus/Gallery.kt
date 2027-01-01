@@ -163,6 +163,7 @@ class Gallery(private val shelf: Shelf, private val out: File, private val words
 
     /** Raw sound, to be measured and listened to on a computer. */
     private fun sounds() {
+        for (s in app.ludus.core.Sound.entries) if (s != app.ludus.core.Sound.NONE && Feel.noise(s) == null) say("$s makes no sound")
         for (look in Look.entries) for (n in Feel.Noise.entries) {
             val wave = Feel.make(n, look)
             if (n >= Feel.Noise.HAHA && n != Feel.Noise.SPOON) Feel.level(wave)

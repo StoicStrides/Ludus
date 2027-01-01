@@ -68,6 +68,7 @@ The court cards are by Byron Knoll, in the public domain, from [Vector Playing C
 At 120 Hz there are 8 milliseconds for each frame, so nothing is worked out twice if it can be kept:
 
 - `MainActivity` asks for the screen's fastest rate. `Stage.busy` says when things are moving fast enough to need it, and otherwise the table is drawn 60 times a second.
+- `Scene` turns the state of a game into a background: a colour, how heated it is, and what floats about. It only uses what the whole table can see, so nobody's screen gives away a bomb or a joker. `Scenery` draws it in each theme's own way.
 - `Kept` holds the backdrop, people, banners and speech bubbles on the graphics chip, and only does them again when they change. Each theme's backdrop has its own pace.
 - `Stamps` holds pictures of emotes, and `Halos` holds soft lights and smoke.
 - `CardArt` paints cards on another thread. If one isn't ready when it's turned over, its back shows for a moment longer.
